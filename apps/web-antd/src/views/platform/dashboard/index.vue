@@ -153,11 +153,6 @@ const heroMetrics = computed(() => [
     label: '设计会话',
     value: dashboard.value?.flow.conversationCount,
   },
-  {
-    icon: platformSemanticIcons.applications,
-    label: '已发布应用',
-    value: dashboard.value?.flow.applicationCount,
-  },
 ]);
 
 const historyProjectOptions = computed(() => [
@@ -637,7 +632,7 @@ onBeforeUnmount(() => {
 
 .home-hero__metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   max-width: 690px;
   margin-top: 30px;
@@ -978,10 +973,6 @@ onBeforeUnmount(() => {
   .home-hero h1 em {
     display: block;
     margin: 5px 0 0;
-  }
-
-  .home-hero__metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .home-entry-grid {

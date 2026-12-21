@@ -81,9 +81,18 @@ describe('home without the bottom data note', () => {
       expect(root.textContent).not.toContain('当前项目：');
       expect(root.textContent).not.toContain('尚未选择项目');
       expect(root.querySelectorAll('.home-entry-grid button')).toHaveLength(6);
-      expect(root.querySelector('.home-hero__metrics')?.textContent).toContain(
-        '56',
-      );
+      const metrics = root.querySelectorAll('.home-hero__metrics > div');
+      expect(
+        [...metrics].map((item) => [
+          item.querySelector('small')?.textContent,
+          item.querySelector('strong')?.textContent,
+        ]),
+      ).toEqual([
+        ['可访问项目', '4'],
+        ['项目资产', '56'],
+        ['设计会话', '12'],
+      ]);
+      expect(root.textContent).not.toContain('已发布应用');
       expect(mocks.dashboard).toHaveBeenCalledOnce();
     },
   );

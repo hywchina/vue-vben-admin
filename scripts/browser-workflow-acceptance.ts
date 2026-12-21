@@ -1168,11 +1168,11 @@ async function runBrowserAcceptance() {
       `首页六个快捷入口仍混用装饰性色：${JSON.stringify({ actions: homeLayout.uniqueActionColors, icons: homeLayout.uniqueIconColors })}`,
     );
     assert(
-      homeLayout.metricValues.length === 4 &&
+      homeLayout.metricValues.length === 3 &&
         homeLayout.metricValues.every(Number.isFinite) &&
         (homeLayout.metricValues[0] ?? 0) >= 2 &&
         (homeLayout.metricValues[1] ?? 0) >= 1 &&
-        (homeLayout.metricValues[3] ?? 0) >= 1,
+        (homeLayout.metricValues[2] ?? 0) >= 1,
       `首页没有展示真实 Dashboard API 汇总数据：${JSON.stringify(homeLayout.metricValues)}`,
     );
     assert(
