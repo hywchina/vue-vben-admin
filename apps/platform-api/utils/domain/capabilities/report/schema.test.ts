@@ -125,6 +125,11 @@ describe('report generation schema', () => {
   });
 
   it('sanitizes office filenames', () => {
+    expect(safeReportFilename('客室.docx', 'docx')).toBe('客室.docx');
+    expect(safeReportFilename('客室布局', 'md')).toBe('客室布局.md');
+    expect(() =>
+      encodeURIComponent(safeReportFilename(`${'中'.repeat(59)}🚆`, 'pptx')),
+    ).not.toThrow();
     expect(safeReportFilename(' 客室/设计:*报告? ', 'pptx')).toBe(
       '客室 设计 报告.pptx',
     );

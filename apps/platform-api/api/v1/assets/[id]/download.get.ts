@@ -1,6 +1,7 @@
 import { getConfig } from '~/utils/config';
 import { useDatabase } from '~/utils/database';
 import { requireAssetContentAccess } from '~/utils/domain/assets/content-access';
+import { safeReportFilename } from '~/utils/domain/capabilities/report/schema';
 import { getUuidParam } from '~/utils/http/resource-id';
 import { requireIdentity, requirePermission } from '~/utils/identity';
 import { requireProjectAccess } from '~/utils/project-access';
@@ -19,6 +20,8 @@ export default apiHandler(async (event) => {
       objectKey: null | string;
       originalFilename: null | string;
       projectId: string;
+      reportFormat: 'docx' | 'md' | 'pptx' | null;
+      reportTitle: null | string;
       status: string;
       storageKind: 'inline' | 'object';
       textContent: null | string;
@@ -27,6 +30,8 @@ export default apiHandler(async (event) => {
     SELECT
       a.project_id AS "projectId",
       a.status,
+      j.parameters->>'title' AS "reportTitle",
+      re.output_format AS "reportFormat",
       av.storage_kind AS "storageKind",
       av.object_key AS "objectKey",
       av.text_content AS "textContent",
@@ -35,6 +40,8 @@ export default apiHandler(async (event) => {
     FROM assets a
     JOIN asset_versions av
       ON av.asset_id = a.id AND av.version = a.current_version
+    LEFT JOIN report_generation_executions re ON re.output_asset_id=a.id AND re.job_id=a.source_job_id
+    LEFT JOIN jobs j ON j.id=re.job_id AND j.project_id=a.project_id
     WHERE a.id = ${assetId} AND a.deleted_at IS NULL
   `;
   if (!asset) throw new ApiError(404, 'ASSET_NOT_FOUND', '资产不存在');
@@ -57,6 +64,11 @@ export default apiHandler(async (event) => {
       Date.now() + getConfig().s3PresignTtlSeconds * 1000,
     ).toISOString(),
     mode: 'url',
-    url: await createDownloadUrl(asset.objectKey, asset.originalFilename),
+    url: await createDownloadUrl(
+      asset.objectKey,
+      asset.reportTitle && asset.reportFormat
+        ? safeReportFilename(asset.reportTitle, asset.reportFormat)
+        : asset.originalFilename,
+    ),
   };
 });

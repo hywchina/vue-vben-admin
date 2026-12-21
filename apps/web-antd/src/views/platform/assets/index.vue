@@ -80,7 +80,7 @@ const scopeAssets = ref<PlatformAsset[]>([]);
 const selectedGenerationCategory = computed<
   AssetGenerationCategory | undefined
 >(() =>
-  ['cabin', 'cmf', 'component', 'report'].includes(moduleKey.value)
+  ['cabin', 'cmf', 'component', 'lora', 'report'].includes(moduleKey.value)
     ? (moduleKey.value as AssetGenerationCategory)
     : undefined,
 );
@@ -160,7 +160,29 @@ const projectFilter = ref('all');
 const allProjectAssets = ref<PlatformAsset[]>([]);
 const assetsLoading = ref(false);
 let assetLoadGeneration = 0;
-const visibleAssets = computed(() => allProjectAssets.value);
+const visibleAssets = computed(() => {
+  // Archived deployment samples remain available via their folder, search and favorites.
+  if (
+    currentFolderId.value ||
+    keyword.value ||
+    !['all', 'unclassified'].includes(moduleKey.value)
+  )
+    return allProjectAssets.value;
+  const tests = new Set(
+    platformStore.projects
+      .filter((project) => /^离线迁移验收 [0-9a-f]{12}$/u.test(project.name))
+      .map((project) => project.id),
+  );
+  return allProjectAssets.value.filter(
+    (asset) =>
+      !(
+        tests.has(asset.projectId) &&
+        asset.folderId &&
+        asset.name === '迁移测试红色方图' &&
+        asset.type === 'image'
+      ),
+  );
+});
 const projectOptions = computed(() => [
   { label: '全部项目', value: 'all' },
   ...platformStore.projects.map((project) => ({
@@ -258,7 +280,11 @@ const memberOptions = computed(() => [
       }))),
 ]);
 
-const uploadTypeOptions = assetTypeOptions;
+const uploadTypeOptions = computed(() =>
+  selectedGenerationCategory.value === 'lora'
+    ? assetTypeOptions.filter((option) => option.value === 'model')
+    : assetTypeOptions,
+);
 
 watch(
   () => route.query.type,
@@ -307,6 +333,7 @@ watch(
 );
 
 const uploadFileAccept = computed(() => {
+  if (selectedGenerationCategory.value === 'lora') return '.safetensors';
   return uploadType.value === 'text'
     ? undefined
     : assetUploadAccept[uploadType.value];
@@ -365,7 +392,7 @@ const directoryHint = computed(() => {
     return '请先选择具体项目，再管理该项目的分类目录';
   if (isFavoritesFolder.value) return '收藏是快捷视图，请进入业务大类整理目录';
   if (moduleKey.value === 'all')
-    return '请先选择客室、零部件、CMF、报告或未分类，再新建子目录';
+    return '请先选择客室、零部件、CMF、报告、LoRA 模型或未分类，再新建子目录';
   return '';
 });
 const batchHint = computed(() => {
@@ -754,7 +781,8 @@ watch(uploadType, clearSelectedFile);
 function resetUploadForm() {
   uploadOpen.value = false;
   uploadName.value = '';
-  uploadType.value = 'image';
+  uploadType.value =
+    selectedGenerationCategory.value === 'lora' ? 'model' : 'image';
   clearSelectedFile();
   uploadText.value = '';
 }

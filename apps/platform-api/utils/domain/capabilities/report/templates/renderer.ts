@@ -413,6 +413,7 @@ export async function renderOfficeTemplate(
   }
   function pptImage(
     node: Element,
+    sharedWidth: number,
     element: TemplateElement,
     part: string,
     image?: {
@@ -428,7 +429,7 @@ export async function renderOfficeTemplate(
     if (!asset) fail('模板图片不存在');
     const fit = fitImage(
       asset,
-      requireTemplateValue(element.width),
+      Math.min(sharedWidth, requireTemplateValue(element.width)),
       requireTemplateValue(element.height),
     );
     const x = Math.round(
@@ -654,6 +655,30 @@ export async function renderOfficeTemplate(
             requireTemplateValue(relation.parentNode).removeChild(relation);
         writeXml(files, relPart(part), slideRels);
       }
+      // Align stacked landscape pictures without shrinking a landscape to a portrait's width.
+      let sharedWidth = Infinity;
+      if (
+        snapshot.id === 'builtin-report' &&
+        repeated &&
+        frame.imageSlots === 2 &&
+        frame.bodyCapacity > 0 &&
+        images.length === 2
+      ) {
+        const slots = frame.local.filter((item) => item.role === 'images');
+        const fits = images.map(({ assetId }, position) => {
+          const asset = requireTemplateValue(input.assets.get(assetId));
+          const slot = requireTemplateValue(
+            elements.get(requireTemplateValue(slots[position]).id),
+          );
+          return fitImage(
+            asset,
+            requireTemplateValue(slot.width),
+            requireTemplateValue(slot.height),
+          );
+        });
+        if (fits.every((fit) => fit.width >= fit.height))
+          sharedWidth = Math.min(...fits.map((fit) => fit.width));
+      }
       let remaining = body;
       let imageIndex = 0;
       let captionIndex = 0;
@@ -668,6 +693,7 @@ export async function renderOfficeTemplate(
             : (imageOffsets.get(currentIndex) ?? 0);
           pptImage(
             node,
+            sharedWidth,
             element,
             part,
             repeated ? images[position] : currentSection?.images[position],

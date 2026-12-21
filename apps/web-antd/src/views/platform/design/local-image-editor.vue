@@ -42,6 +42,7 @@ const toolIcons = {
 const active = ref(props.mode);
 const visited = reactive(new Set([props.mode]));
 const savingMask = ref(false);
+const expanded = ref(false);
 const regionValues = reactive({
   color: props.draft.color,
   number: props.draft.number,
@@ -85,10 +86,35 @@ function close() {
     :keyboard="!savingMask"
     :mask-closable="false"
     :open="true"
-    title="局部编辑"
-    width="min(1360px, 96vw)"
+    :style="{
+      top: expanded ? '0' : '3vh',
+      paddingBottom: 0,
+      maxWidth: '100vw',
+      margin: '0 auto',
+    }"
+    :width="expanded ? '100vw' : '94vw'"
+    :wrap-class-name="
+      expanded ? 'rail-edit-modal rail-edit-expanded' : 'rail-edit-modal'
+    "
     @cancel="close"
   >
+    <template #title>
+      <div class="local-editor-header">
+        局部编辑
+        <button
+          type="button"
+          :aria-pressed="expanded"
+          @click="expanded = !expanded"
+        >
+          <IconifyIcon
+            :icon="
+              expanded ? platformUiIcons.minimize2 : platformUiIcons.maximize2
+            "
+          />
+          {{ expanded ? '退出全屏' : '全屏' }}
+        </button>
+      </div>
+    </template>
     <div class="local-image-editor">
       <nav aria-label="局部编辑工具" class="local-image-editor__tools">
         <button
@@ -141,7 +167,8 @@ function close() {
   display: grid;
   grid-template-columns: minmax(90px, 118px) minmax(0, 1fr);
   gap: 12px;
-  min-height: min(62vh, 580px);
+  height: 100%;
+  min-height: 0;
 }
 
 .local-image-editor__tools {
@@ -174,21 +201,92 @@ function close() {
 
 .local-image-editor__workarea {
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.local-image-editor__workarea :deep(.media-field) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.local-image-editor__workarea :deep(.media-field > section) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.local-image-editor__workarea :deep(.editor-viewport) {
+  flex: 1;
+  height: auto;
+  min-height: 180px;
+  background: var(--rail-theme-surface, #f3f5f7);
+}
+
+.local-image-editor__workarea :deep(.editor-canvas-stack img),
+.local-image-editor__workarea :deep(.editor-canvas-stack canvas) {
+  max-height: 100%;
+}
+
+.local-editor-header,
+.local-editor-header button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.local-editor-header {
+  justify-content: space-between;
+  padding-right: 38px;
+}
+
+.local-editor-header button {
+  padding: 4px 10px;
+  font-size: 14px;
+  color: var(--rail-theme-text, #263345);
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.local-editor-header button:hover {
+  background: var(--rail-theme-border, #edf0f3);
 }
 
 .local-image-editor__workarea :deep(.embedded-mask-editor) {
-  height: min(72vh, 820px);
+  height: 100%;
   overflow: hidden;
   border-radius: 8px;
 }
 
 @media (width <= 660px) {
   .local-image-editor {
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
   }
 
   .local-image-editor__tools {
-    flex-direction: row;
+    flex-flow: row wrap;
   }
+}
+</style>
+
+<style>
+.rail-edit-modal .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  height: 94dvh;
+  min-height: 410px;
+}
+
+.rail-edit-modal .ant-modal-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.rail-edit-expanded .ant-modal-content {
+  height: 100dvh;
+  border-radius: 0;
 }
 </style>

@@ -1041,15 +1041,19 @@ describe('unified reference image editing', () => {
       designModes:
         key === alias ? { cabin: { order: 0, defaultImage: true } } : {},
     }));
-    const assets = ['base-image', 'style-image', 'material-image'].map(
-      (id) => ({
-        id,
-        name: id,
-        projectId: 'project',
-        type: 'image',
-        status: 'available',
-      }),
-    );
+    const assets = [
+      'base-image',
+      'style-image',
+      'material-image',
+      'wood',
+      'pattern',
+    ].map((id) => ({
+      id,
+      name: id,
+      projectId: 'project',
+      type: 'image',
+      status: 'available',
+    }));
     mocks.store.currentAssets = assets;
     mocks.capability.mockImplementation(async (key: string) => ({
       appKey: key,
@@ -1083,7 +1087,7 @@ describe('unified reference image editing', () => {
       input?.dispatchEvent(new Event('change'));
       await settle();
       imageIds.push(asset.id);
-      expect(slotLabels()).toEqual(index < 2 ? [`添加图片${index + 2}`] : []);
+      expect(slotLabels()).toEqual(index < 4 ? [`添加图片${index + 2}`] : []);
       expect(prompt?.value).toBe('调整座椅设计');
       send?.click();
       await settle();
@@ -1099,16 +1103,23 @@ describe('unified reference image editing', () => {
       .querySelector<HTMLButtonElement>('[aria-label="移除style-image"]')
       ?.click();
     await settle();
-    expect(slotLabels()).toEqual(['添加图片3']);
+    expect(slotLabels()).toEqual(['添加图片5']);
     send?.click();
     await settle();
     expect(mocks.submit.mock.lastCall?.[2]).toEqual([
       'base-image',
       'material-image',
+      'wood',
+      'pattern',
     ]);
     expect(mocks.save.mock.lastCall?.[0]).toMatchObject({
       appKey: alias,
-      inputAssetIds: { 0: 'base-image', 1: 'material-image' },
+      inputAssetIds: {
+        0: 'base-image',
+        1: 'material-image',
+        2: 'wood',
+        3: 'pattern',
+      },
     });
   });
 });

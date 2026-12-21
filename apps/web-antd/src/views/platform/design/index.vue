@@ -3237,8 +3237,9 @@ function selectCmfMultiImageFiles(event: Event) {
   const files = [...(input.files ?? [])].filter((file) =>
     file.type.startsWith('image/'),
   );
-  cmfMultiImageFiles.value = files.slice(0, 2);
-  if (files.length > 2) message.info('当前融合工作流最多接收两张额外参考图');
+  cmfMultiImageFiles.value = files.slice(0, referenceImageSlots.length - 1);
+  if (files.length >= referenceImageSlots.length)
+    message.info('已保留前 4 张参考图');
   input.value = '';
 }
 
@@ -3248,8 +3249,13 @@ async function runCmfMultiImageDialog() {
   const prompt = cmfMultiImagePrompt.value.trim();
   const files = [...cmfMultiImageFiles.value];
   const count = cmfMultiImageCount.value;
-  if (!output || files.length !== 2 || !prompt) {
-    message.warning('请上传两张参考图并填写融合提示词');
+  if (
+    !output ||
+    files.length === 0 ||
+    files.length >= referenceImageSlots.length ||
+    !prompt
+  ) {
+    message.warning('请上传 1 至 4 张参考图并填写融合提示词');
     return;
   }
   cmfMultiImageSubmitting.value = true;
@@ -3266,7 +3272,7 @@ async function runCmfMultiImageDialog() {
       .toSorted(
         (left, right) => (left.assetIndex ?? 0) - (right.assetIndex ?? 0),
       );
-    if (referenceFields.length < 2) {
+    if (referenceFields.length < files.length) {
       throw new Error('多图融合能力的参考图输入契约不完整');
     }
     for (const [index, file] of files.entries()) {
@@ -3438,7 +3444,7 @@ async function editImage(
       throw new Error('当前模块未启用参考图编辑');
     await prepareReferenceResult(output, mode);
     message.success(
-      '图片已作为图1填入，请填写编辑指令或补充参考图（最多3张），确认后发送',
+      '图片已作为图1填入，请填写编辑指令或补充参考图（最多4张），确认后发送',
     );
   } catch (error) {
     message.error(error instanceof Error ? error.message : '无法进入图片编辑');
@@ -4244,20 +4250,6 @@ onBeforeUnmount(() => {
                   切换为图片
                 </button>
               </template>
-              <template #capture-settings>
-                <label class="composer-capture-interval">
-                  检测间隔
-                  <Select
-                    v-model:value="liveRefreshRate"
-                    aria-label="实时输入检测间隔"
-                    :options="[
-                      { value: 500, label: '0.5秒' },
-                      { value: 1000, label: '1秒' },
-                      { value: 2000, label: '2秒' },
-                    ]"
-                  />
-                </label>
-              </template>
             </CapabilityMediaField>
           </section>
           <section
@@ -4380,15 +4372,15 @@ onBeforeUnmount(() => {
                           </span>
                         </button>
                         <button
-                          :aria-label="`实时输入：${item.field.label}`"
+                          :aria-label="`窗口截图：${item.field.label}`"
                           class="composer-live-entry"
                           type="button"
                           @click="openLiveInput(item.field)"
                         >
                           <IconifyIcon :icon="platformUiIcons.monitorUp" />
                           <span>
-                            <strong>实时输入</strong>
-                            <small>共享屏幕或摄像头</small>
+                            <strong>窗口截图</strong>
+                            <small>选择窗口并截取画面</small>
                           </span>
                         </button>
                       </div>
@@ -4883,7 +4875,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div v-if="composerCaptureFields.length" class="drawer-section">
-          <p>实时画面预览、共享与捕获操作已移至主输入框；此处调整高级参数。</p>
+          <p>请在主输入框共享窗口、选择区域并捕获当前帧。</p>
         </div>
         <div class="drawer-section" v-if="additionalMediaFields.length">
           <h3>输入内容</h3>
@@ -5113,14 +5105,17 @@ onBeforeUnmount(() => {
           <IconifyIcon :icon="platformSemanticIcons.workbench" />
           <span>
             <strong>在弹窗中完成</strong>
-            <small>上传两张参考图并填写提示词，确认后直接进入生成流程</small>
+            <small>
+              上传 1 至 4 张参考图并填写提示词，确认后直接进入生成流程
+            </small>
           </span>
           <IconifyIcon :icon="platformUiIcons.arrowRight" />
         </button>
       </div>
       <div v-else class="cmf-multi-dialog">
         <p class="continue-description">
-          当前生成图将作为基础图。请再上传两张参考图，并描述要保留、融合或替换的内容。
+          当前生成图将作为基础图。请再上传 1 至 4
+          张参考图，并描述要保留、融合或替换的内容。
         </p>
         <label class="cmf-file-picker">
           <input
@@ -5131,8 +5126,8 @@ onBeforeUnmount(() => {
           />
           <IconifyIcon :icon="platformUiIcons.images" />
           <span>
-            <strong>上传两张参考图</strong>
-            <small>已选择 {{ cmfMultiImageFiles.length }}/2 张</small>
+            <strong>上传 1 至 4 张参考图</strong>
+            <small>已选择 {{ cmfMultiImageFiles.length }}/4 张</small>
           </span>
         </label>
         <div v-if="cmfMultiImageFiles.length" class="cmf-file-list">
@@ -5148,7 +5143,7 @@ onBeforeUnmount(() => {
           v-model:value="cmfMultiImagePrompt"
           :auto-size="{ minRows: 4, maxRows: 8 }"
           :maxlength="6000"
-          placeholder="描述三张图像的融合关系、目标纹样、色彩与材质效果……"
+          placeholder="分别描述每张图的用途、目标纹样、色彩与材质效果……"
         />
         <div class="flex flex-wrap items-center gap-2">
           <label for="fusion-generation-count">生成数量</label>
@@ -5170,7 +5165,7 @@ onBeforeUnmount(() => {
           </Button>
           <Button
             :disabled="
-              cmfMultiImageFiles.length !== 2 || !cmfMultiImagePrompt.trim()
+              !cmfMultiImageFiles.length || !cmfMultiImagePrompt.trim()
             "
             :loading="cmfMultiImageSubmitting"
             type="primary"
@@ -5468,19 +5463,6 @@ onBeforeUnmount(() => {
   color: var(--app-accent, #c51f3a);
   background: transparent;
   border: 0;
-}
-
-.composer-capture-interval {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--rail-theme-secondary, #68747d);
-  white-space: nowrap;
-}
-
-.composer-capture-interval :deep(.ant-select) {
-  width: 82px;
 }
 
 .design-page {

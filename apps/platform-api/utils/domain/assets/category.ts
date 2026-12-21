@@ -19,7 +19,7 @@ export function assertAssetFolderCategory(
 }
 
 export interface AssetSaveScope {
-  generationCategory: 'cabin' | 'cmf' | 'component' | 'report' | null;
+  generationCategory: 'cabin' | 'cmf' | 'component' | 'lora' | 'report' | null;
   projectId: string;
   savedAt: Date | null;
   source: string;

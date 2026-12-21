@@ -16,6 +16,11 @@ export const assetGenerationModules: Array<{
   { key: 'component', label: '零部件', icon: platformSemanticIcons.component },
   { key: 'cmf', label: 'CMF', icon: platformSemanticIcons.cmf },
   { key: 'report', label: '报告', icon: platformSemanticIcons.report },
+  {
+    key: 'lora',
+    label: 'LoRA 模型',
+    icon: platformSemanticIcons.modelTraining,
+  },
   { key: 'all', label: '全部', icon: platformUiIcons.layoutGrid },
   { key: 'favorites', label: '收藏', icon: platformUiIcons.star },
   { key: 'unclassified', label: '未分类', icon: platformUiIcons.folder },

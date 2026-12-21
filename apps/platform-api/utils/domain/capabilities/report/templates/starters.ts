@@ -310,12 +310,12 @@ async function build(format: 'docx' | 'pptx', kind: StarterKind) {
       valign: 'top',
       breakLine: false,
     });
-    for (const y of [1.65, 4.12]) {
+    for (const y of [1.55, 4.19]) {
       slide.addText('{{images}}', {
         x: 5.85,
         y,
         w: 6.75,
-        h: 2.05,
+        h: 2.02,
         fontSize: 14,
         color: '667085',
         align: 'center',
@@ -324,7 +324,7 @@ async function build(format: 'docx' | 'pptx', kind: StarterKind) {
       });
       slide.addText('{{caption}}', {
         x: 5.85,
-        y: y + 2.1,
+        y: y + 2.08,
         w: 6.75,
         h: 0.45,
         fontSize: 14,
@@ -408,7 +408,7 @@ async function build(format: 'docx' | 'pptx', kind: StarterKind) {
       });
       for (let index = 0; index < count; index++) {
         const x = count === 1 ? 0.7 : 0.7 + (index % 2) * 6.15;
-        const y = count === 1 ? 1.5 : 1.6 + Math.floor(index / 2) * 2.5;
+        const y = count === 1 ? 1.5 : 1.5 + Math.floor(index / 2) * 2.66;
         const w = count === 1 ? 11.9 : 5.75;
         const h = count === 1 ? 4.8 : 2.05;
         gallery.addText('{{images}}', {
@@ -444,7 +444,7 @@ async function build(format: 'docx' | 'pptx', kind: StarterKind) {
       projectId: '',
       name: STARTER_NAMES[kind],
       format,
-      revision: kind === 'compact' ? 1 : 3,
+      revision: { compact: 1, report: 4, bid: 3, patent: 3, contract: 3 }[kind],
       objectKey: '',
       sha256: createHash('sha256').update(source).digest('hex'),
       manifest,

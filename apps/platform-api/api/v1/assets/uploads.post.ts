@@ -88,6 +88,7 @@ export default apiHandler(async (event) => {
       userId: identity.id,
     });
 
+  let category = input.generationCategory;
   if (input.folderId) {
     const [folder] = await sql<
       { generationCategory: null | string; id: string; kind: string }[]
@@ -107,12 +108,23 @@ export default apiHandler(async (event) => {
         '不能直接把资产登记到收藏文件夹',
       );
     }
+    category ??= folder.generationCategory === 'lora' ? 'lora' : undefined;
     if (input.generationCategory)
       assertAssetFolderCategory(
         input.generationCategory,
         folder.generationCategory,
       );
   }
+  if (
+    category === 'lora' &&
+    (input.kind !== 'model' ||
+      !input.filename.toLowerCase().endsWith('.safetensors'))
+  )
+    throw new ApiError(
+      400,
+      'INVALID_LORA_ASSET',
+      'LoRA 目录仅支持 .safetensors 模型文件',
+    );
 
   if (input.derivedFromAssetId) {
     if (input.kind !== 'image') {

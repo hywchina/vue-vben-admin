@@ -285,7 +285,7 @@ async function render(openLive = true) {
       ?.click();
     await nextTick();
     root
-      .querySelector<HTMLButtonElement>('[aria-label="实时输入：捕获画面"]')
+      .querySelector<HTMLButtonElement>('[aria-label="窗口截图：捕获画面"]')
       ?.click();
   }
   await nextTick();
@@ -477,7 +477,7 @@ describe('mutually exclusive composer input surfaces', () => {
     if (!menu) throw new Error('Missing source menu');
     expect(
       [...menu.querySelectorAll('strong')].map((x) => x.textContent),
-    ).toEqual(['本地上传', '资产选图', '实时输入']);
+    ).toEqual(['本地上传', '资产选图', '窗口截图']);
     expect(menu?.querySelectorAll('small')).toHaveLength(3);
     expect(root.querySelector('[data-testid="capture-instance"]')).toBeNull();
     root.querySelector<HTMLButtonElement>('.composer-live-entry')?.click();
@@ -551,7 +551,7 @@ describe('mutually exclusive composer input surfaces', () => {
       ?.click();
     await nextTick();
     root
-      .querySelector<HTMLButtonElement>('[aria-label="实时输入：固定参考"]')
+      .querySelector<HTMLButtonElement>('[aria-label="窗口截图：固定参考"]')
       ?.click();
     await nextTick();
     expect(mocks.captureUnmounted).toHaveBeenCalledOnce();

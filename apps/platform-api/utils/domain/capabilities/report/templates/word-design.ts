@@ -27,7 +27,7 @@ import reference from './design-reference.json';
 const FONT = 'Noto Sans CJK SC';
 const PURPLE = '9C8DDE';
 
-/** Editable landscape design report distilled from the supplied industrial-design PDF. */
+/** Editable portrait design report distilled from the supplied industrial-design PDF. */
 export function createDesignWordTemplate() {
   const paragraph = (text: string, options = {}) =>
     new Paragraph({ children: [new TextRun(text)], ...options });
@@ -102,8 +102,8 @@ export function createDesignWordTemplate() {
         properties: {
           titlePage: true,
           page: {
-            // Same aspect ratio as the PDF, scaled to an Office-friendly landscape sheet.
-            size: { width: 16_838, height: 11_626 },
+            // A4 portrait. Keep custom templates at their original page size.
+            size: { width: 11_906, height: 16_838 },
             margin: {
               top: 1000,
               bottom: 800,
@@ -166,7 +166,7 @@ export function createDesignWordTemplate() {
               new ImageRun({
                 type: 'jpg',
                 data: Buffer.from(reference.coverBackgroundJpeg, 'base64'),
-                transformation: { width: 1123, height: 405 },
+                transformation: { width: 794, height: 286 },
                 floating: {
                   horizontalPosition: {
                     relative: HorizontalPositionRelativeFrom.PAGE,
@@ -197,7 +197,7 @@ export function createDesignWordTemplate() {
             ),
             rows: [
               new TableRow({
-                height: { value: 6000, rule: HeightRule.ATLEAST },
+                height: { value: 4800, rule: HeightRule.ATLEAST },
                 children: [
                   new TableCell({
                     verticalAlign: VerticalAlign.CENTER,
@@ -243,7 +243,6 @@ export function createDesignWordTemplate() {
           paragraph('{{section_body}}'),
           new Paragraph({
             style: 'RailFigure',
-            pageBreakBefore: true,
             children: [
               new TextRun('{{images}}'),
               new ImageRun({
@@ -252,7 +251,7 @@ export function createDesignWordTemplate() {
                   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1cAAAAASUVORK5CYII=',
                   'base64',
                 ),
-                transformation: { width: 960, height: 500 },
+                transformation: { width: 640, height: 700 },
               }),
             ],
           }),

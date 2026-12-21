@@ -219,6 +219,62 @@ describe('native reviewed report templates', () => {
       );
     expect(bodyFontSizes).toContain('1700');
   });
+  it.each([
+    [2, 1, 3, 2],
+    [1, 2, 2, 1],
+    [1, 1, 1, 1],
+  ])(
+    'preserves the proportions of stacked pictures %i:%i and %i:%i',
+    async (w1, h1, w2, h2) => {
+      const starter = await getStarterTemplate('pptx');
+      const report = input();
+      report.parameters.format = 'pptx';
+      const section = requireTemplateValue(report.parameters.sections[0]);
+      report.parameters.sections = [
+        { ...section, images: section.images.slice(0, 2) },
+      ];
+      // Only the dimensions in the PNG header are read for layout.
+      const assets = new Map(report.assets);
+      for (const [index, { assetId }] of section.images.slice(0, 2).entries()) {
+        const bytes = Buffer.from(png);
+        bytes.writeUInt32BE(index === 0 ? w1 : w2, 16);
+        bytes.writeUInt32BE(index === 0 ? h1 : h2, 20);
+        assets.set(assetId, {
+          ...requireTemplateValue(assets.get(assetId)),
+          bytes,
+        });
+      }
+      const output = await renderOfficeTemplate(
+        { ...report, assets },
+        starter.snapshot,
+        starter.source,
+      );
+      const files = openOfficePackage(output.bytes);
+      const pictures = slideParts(files)
+        .map((part) => children(readXml(files, part), NS.p, 'pic'))
+        .find((list) => list.length === 2);
+      const measure = (index: number) => {
+        const shape = requireTemplateValue(pictures?.[index]);
+        const off = requireTemplateValue(children(shape, NS.a, 'off')[0]);
+        const ext = requireTemplateValue(children(shape, NS.a, 'ext')[0]);
+        return {
+          x: Number(off.getAttribute('x')),
+          y: Number(off.getAttribute('y')),
+          width: Number(ext.getAttribute('cx')),
+          height: Number(ext.getAttribute('cy')),
+        };
+      };
+      const a = measure(0);
+      const b = measure(1);
+      expect(a.width / a.height).toBeCloseTo(w1 / h1, 5);
+      expect(b.width / b.height).toBeCloseTo(w2 / h2, 5);
+      expect(a.y + a.height).toBeLessThan(b.y);
+      expect(
+        Math.abs(a.x + a.width / 2 - b.x - b.width / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(a.width === b.width).toBe(w1 >= h1 && w2 >= h2);
+    },
+  );
   it('paginates many short lines without losing text or duplicating repeated media', async () => {
     const starter = await getStarterTemplate('pptx');
     const renderInput = input();
@@ -360,7 +416,7 @@ describe('native reviewed report templates', () => {
       }
     },
   );
-  it('uses the PDF landscape layout and a populated chapter directory', async () => {
+  it('uses the A4 portrait layout and a populated chapter directory', async () => {
     const starter = await getStarterTemplate('docx');
     const files = openOfficePackage(starter.source);
     const doc = readXml(files, 'word/document.xml');
@@ -368,13 +424,13 @@ describe('native reviewed report templates', () => {
     expect(
       Number(page.getAttributeNS(NS.w, 'w')) /
         Number(page.getAttributeNS(NS.w, 'h')),
-    ).toBeCloseTo(1190.5 / 822, 3);
+    ).toBeCloseTo(210 / 297, 3);
     expect(
       starter.snapshot.manifest.elements.some(
         (item) => item.role === 'contents',
       ),
     ).toBe(true);
-    expect(starter.snapshot.revision).toBe(3);
+    expect(starter.snapshot.revision).toBe(4);
     const report = input();
     const artifact = await renderOfficeTemplate(
       report,

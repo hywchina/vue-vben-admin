@@ -12,6 +12,9 @@ export const referenceImageEditKey = 'reference-image-edit';
 export const referenceImageWorkflows = [
   'single-image-edit',
   'image-edit-kv',
+  // Three to five inputs share the versioned Flux graph.
+  'multi-image-edit',
+  'multi-image-edit',
   'multi-image-edit',
 ] as const;
 

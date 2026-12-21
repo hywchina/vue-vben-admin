@@ -179,34 +179,13 @@ describe('inline capture controls and cleanup', () => {
     expect(button('共享屏幕').disabled).toBe(false);
   });
 
-  it('does not use screen focus control for the camera', async () => {
-    const construct = vi.fn();
-    class Controller {
-      constructor() {
-        construct();
-      }
-
-      setFocusBehavior() {}
-    }
-    vi.stubGlobal('CaptureController', Controller);
-    const source = stream();
-    camera.mockResolvedValue(source.value);
-    const { button, video } = await render();
-    button('摄像头').click();
-    await settle();
-    expect(camera).toHaveBeenCalledExactlyOnceWith({ video: true });
-    expect(construct).not.toHaveBeenCalled();
-    expect(display).not.toHaveBeenCalled();
-    expect(video.srcObject).toBe(source.value);
-  });
-
-  it('renders preview and all sources without a drawer, disabling operations until connected', async () => {
+  it('offers a single screen frame without camera or auto-generation', async () => {
     const { root, button } = await render();
-    expect(root.querySelector('.media-field--composer video')).not.toBeNull();
-    for (const label of ['共享屏幕', '摄像头', '项目资产', '导入'])
-      expect(button(label).disabled).toBe(false);
-    for (const label of ['选择区域', '开始实时', '捕获当前帧'])
+    for (const label of ['摄像头', '开始实时', '检测间隔'])
+      expect(root.textContent).not.toContain(label);
+    for (const label of ['选择区域', '捕获当前帧'])
       expect(button(label).disabled).toBe(true);
+    expect(camera).not.toHaveBeenCalled();
   });
 
   it('captures a frame and stops screen tracks without cancelling a manual task', async () => {
@@ -224,7 +203,7 @@ describe('inline capture controls and cleanup', () => {
     button('捕获当前帧').click();
     await settle();
     expect(upload.mock.calls[0]?.[0]).toBeInstanceOf(File);
-    button('停止共享').click();
+    expect(upload).toHaveBeenCalledOnce();
     await settle();
     expect(source.track.stop).toHaveBeenCalledOnce();
     expect(stop).not.toHaveBeenCalled();
@@ -251,49 +230,6 @@ describe('inline capture controls and cleanup', () => {
       expect(source.track.stop).toHaveBeenCalledOnce();
     },
   );
-
-  it('switches source and ignores the previous screen ended event', async () => {
-    const screen = stream();
-    const webcam = stream();
-    display.mockResolvedValue(screen.value);
-    camera.mockResolvedValue(webcam.value);
-    const { button, video } = await render();
-    button('共享屏幕').click();
-    await settle();
-    button('摄像头').click();
-    await settle();
-    screen.track.dispatchEvent(new Event('ended'));
-    await settle();
-    expect(video.srcObject).toBe(webcam.value);
-    expect(webcam.track.stop).not.toHaveBeenCalled();
-    webcam.track.dispatchEvent(new Event('ended'));
-    await settle();
-    expect(webcam.track.stop).toHaveBeenCalledOnce();
-  });
-
-  it('invalidates exactly the live session on stop, keeping the preview connected', async () => {
-    const source = stream();
-    display.mockResolvedValue(source.value);
-    const live = vi.fn().mockReturnValue(new Promise(() => {}));
-    const stop = vi.fn().mockResolvedValue(undefined);
-    const { button, video } = await render({
-      liveCapture: live,
-      stopLiveCapture: stop,
-    });
-    button('共享屏幕').click();
-    await settle();
-    button('开始实时').click();
-    await settle();
-    const session = live.mock.calls[0]?.[1];
-    expect(session.isCurrent()).toBe(true);
-    expect(button('选择区域').disabled).toBe(true);
-    button('停止实时').click();
-    await settle();
-    expect(session.isCurrent()).toBe(false);
-    expect(stop).toHaveBeenCalledExactlyOnceWith(session);
-    expect(video.srcObject).toBe(source.value);
-    expect(source.track.stop).not.toHaveBeenCalled();
-  });
 
   it('shows a saved frame inside the composer without screen access', async () => {
     const { root } = await render({
@@ -329,7 +265,7 @@ describe('inline capture controls and cleanup', () => {
 });
 
 describe('compact per-slot realtime presentation', () => {
-  it('reuses screen/camera/crop/frame/live controls while keeping ordinary sources behind the image switch', async () => {
+  it('reuses screen/crop/frame controls while keeping ordinary sources behind the image switch', async () => {
     const source = stream();
     display.mockResolvedValue(source.value);
     const { root, button } = await render({
@@ -337,11 +273,11 @@ describe('compact per-slot realtime presentation', () => {
       field: { ...field, type: 'asset', assetIndex: 1 },
     });
     expect(root.querySelector('.media-field--compact-capture')).not.toBeNull();
-    expect(root.textContent).toContain('图片2 · 实时输入');
+    expect(root.textContent).toContain('图片2 · 窗口截图');
     expect(root.textContent).toContain('尚未连接');
     expect(root.textContent).not.toContain('项目资产');
     expect(root.textContent).not.toContain('导入');
-    for (const label of ['选择区域', '捕获当前帧', '开始实时'])
+    for (const label of ['选择区域', '捕获当前帧'])
       expect(button(label).disabled).toBe(true);
     button('共享屏幕').click();
     await settle();

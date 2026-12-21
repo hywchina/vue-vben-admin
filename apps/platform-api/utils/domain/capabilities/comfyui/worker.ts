@@ -28,6 +28,7 @@ import {
   splitOptionalLora,
   validateOptionalLora,
 } from '../../workflows/optional-lora';
+import { expandReferenceWorkflow } from '../../workflows/reference-image-edit';
 import {
   materializeWorkflow,
   materializeWorkflowAssets,
@@ -848,6 +849,16 @@ export class ComfyUiWorker {
     if (!this.#client) return;
     let prompt: Record<string, unknown>;
     try {
+      if (job.appKey === 'multi-image-edit' && job.inputAssets.length > 3) {
+        job = {
+          ...job,
+          ...expandReferenceWorkflow(
+            job.apiJson,
+            job.parameterSchema,
+            job.inputAssets.length,
+          ),
+        };
+      }
       const { count, views, workflowParameters } = imageGenerationCountField(
         job.appKey,
       )

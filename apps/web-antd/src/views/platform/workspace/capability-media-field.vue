@@ -96,24 +96,18 @@ const lightboxOpen = ref(false);
 const selectedAssetDetail = ref<PlatformAsset>();
 const captureVideoRef = ref<HTMLVideoElement>();
 const capturePreviewCanvasRef = ref<HTMLCanvasElement>();
-const captureMode = ref<'camera' | 'screen'>('screen');
 const captureCrop = ref<CaptureCrop>();
 const captureActive = ref(false);
 const captureStarting = ref(false);
-const liveCapturing = ref(false);
-const liveSubmitting = ref(false);
 const areaOpen = ref(false);
 const areaCanvasRef = ref<HTMLCanvasElement>();
 const areaDraft = reactive({ height: 0, width: 0, x: 0, y: 0 });
 let areaStart: Point | undefined;
 let areaSnapshot: ImageData | undefined;
-let liveGeneration = 0;
-let previousFrame: Uint8ClampedArray | undefined;
 let captureStream: MediaStream | undefined;
 let previewAnimation: number | undefined;
 let captureGeneration = 0;
 let disposed = false;
-let liveSession: CaptureSession | undefined;
 
 const selectedAsset = computed(
   () =>
@@ -356,35 +350,19 @@ function restoreCaptureCrop() {
   }
 }
 
-function stopLive(cancelJob = true) {
-  const wasLive = liveCapturing.value;
-  const session = liveSession;
-  liveSession = undefined;
-  liveCapturing.value = false;
-  liveSubmitting.value = false;
-  liveGeneration += 1;
-  previousFrame = undefined;
-  if (wasLive && cancelJob && props.stopLiveCapture) {
-    void props
-      .stopLiveCapture(session)
-      .catch((error: Error) => message.error(error.message));
-  }
-}
-
 function stopCapture() {
   captureGeneration += 1;
   captureStarting.value = false;
   areaOpen.value = false;
   if (previewAnimation !== undefined) cancelAnimationFrame(previewAnimation);
   previewAnimation = undefined;
-  stopLive();
   for (const track of captureStream?.getTracks() ?? []) track.stop();
   captureStream = undefined;
   captureActive.value = false;
   if (captureVideoRef.value) captureVideoRef.value.srcObject = null;
 }
 
-async function startCapture(mode: 'camera' | 'screen') {
+async function startCapture() {
   if (!navigator.mediaDevices) {
     message.error('当前浏览器不支持实时画面捕获');
     return;
@@ -392,15 +370,11 @@ async function startCapture(mode: 'camera' | 'screen') {
   stopCapture();
   const generation = captureGeneration;
   captureStarting.value = true;
-  captureMode.value = mode;
   let stream: MediaStream | undefined;
   try {
-    stream =
-      mode === 'screen'
-        ? await navigator.mediaDevices.getDisplayMedia(
-            createScreenCaptureOptions(),
-          )
-        : await navigator.mediaDevices.getUserMedia({ video: true });
+    stream = await navigator.mediaDevices.getDisplayMedia(
+      createScreenCaptureOptions(),
+    );
     await nextTick();
     if (
       disposed ||
@@ -467,7 +441,10 @@ async function captureFrame() {
   const generation = captureGeneration;
   try {
     const file = await captureFrameFile();
-    if (!disposed && generation === captureGeneration) emit('upload', file);
+    if (!disposed && generation === captureGeneration) {
+      stopCapture();
+      emit('upload', file);
+    }
   } catch (error) {
     message.warning((error as Error).message);
   }
@@ -519,7 +496,7 @@ function drawAreaDraft() {
 async function openAreaPicker() {
   const video = captureVideoRef.value;
   if (!captureStream || !video?.videoWidth || !video.videoHeight) {
-    message.warning('请先共享屏幕或打开摄像头');
+    message.warning('请先共享窗口');
     return;
   }
   areaOpen.value = true;
@@ -591,86 +568,6 @@ function confirmCaptureArea() {
   captureCrop.value = crop;
   localStorage.setItem(captureStorageKey(), JSON.stringify(crop));
   areaOpen.value = false;
-}
-
-function frameSignature() {
-  const source = captureFrameCanvas();
-  const canvas = document.createElement('canvas');
-  canvas.width = 48;
-  canvas.height = 48;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('浏览器无法比较实时画面');
-  context.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return context.getImageData(0, 0, canvas.width, canvas.height).data;
-}
-
-function frameChanged(current: Uint8ClampedArray) {
-  if (!previousFrame || previousFrame.length !== current.length) return true;
-  let difference = 0;
-  for (let index = 0; index < current.length; index += 4) {
-    difference += Math.abs((previousFrame[index] ?? 0) - (current[index] ?? 0));
-    difference += Math.abs(
-      (previousFrame[index + 1] ?? 0) - (current[index + 1] ?? 0),
-    );
-    difference += Math.abs(
-      (previousFrame[index + 2] ?? 0) - (current[index + 2] ?? 0),
-    );
-  }
-  return difference / (48 * 48) > 1;
-}
-
-function waitForNextFrame(milliseconds: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
-}
-
-async function runLive(session: CaptureSession) {
-  while (session.isCurrent()) {
-    try {
-      const current = frameSignature();
-      if (frameChanged(current)) {
-        previousFrame = current;
-        const file = await captureFrameFile();
-        if (!session.isCurrent()) return;
-        liveSubmitting.value = true;
-        const succeeded = await props.liveCapture?.(file, session);
-        if (!session.isCurrent()) return;
-        liveSubmitting.value = false;
-        if (succeeded === false) {
-          stopLive(false);
-          return;
-        }
-      }
-    } catch (error) {
-      if (!session.isCurrent()) return;
-      stopLive(false);
-      message.error((error as Error).message);
-      return;
-    }
-    const refreshRate = Math.max(50, Number(props.refreshRate) || 500);
-    await waitForNextFrame(refreshRate);
-  }
-}
-
-async function toggleLive() {
-  if (liveCapturing.value) {
-    stopLive();
-    return;
-  }
-  const video = captureVideoRef.value;
-  if (!captureStream || !video?.videoWidth || !props.liveCapture) {
-    message.warning('请先共享屏幕或打开摄像头');
-    return;
-  }
-  previousFrame = undefined;
-  liveCapturing.value = true;
-  liveGeneration += 1;
-  const generation = liveGeneration;
-  const session: CaptureSession = {
-    isCurrent: () =>
-      !disposed && liveCapturing.value && generation === liveGeneration,
-  };
-  liveSession = session;
-  await runLive(session);
 }
 
 function handleFile(event: Event) {
@@ -768,7 +665,7 @@ onBeforeUnmount(() => {
     <template v-if="!embeddedRegion">
       <header v-if="compactCapture" class="capture-composer-heading">
         <div>
-          <span>图片{{ (field.assetIndex ?? 0) + 1 }} · 实时输入</span>
+          <span>图片{{ (field.assetIndex ?? 0) + 1 }} · 窗口截图</span>
           <small class="capture-role" :title="field.label">
             {{ field.label }}
           </small>
@@ -822,84 +719,44 @@ onBeforeUnmount(() => {
           <div v-if="!captureActive && !previewUrl" class="capture-placeholder">
             <IconifyIcon :icon="platformUiIcons.monitorUp" />
             <p v-if="compactCapture">尚未连接</p>
-            <p v-else>共享屏幕或打开摄像头后，可截取当前帧或持续实时运行。</p>
+            <p v-else>共享窗口后，可选取区域并截取当前帧。</p>
           </div>
         </div>
         <div class="capture-controls">
           <div class="capture-direct-actions primary-row">
             <Button
               :disabled="captureStarting"
-              :type="
-                captureActive && captureMode === 'screen'
-                  ? 'primary'
-                  : 'default'
-              "
-              @click="startCapture('screen')"
+              :type="captureActive ? 'primary' : 'default'"
+              @click="startCapture()"
             >
               <IconifyIcon :icon="platformUiIcons.monitorUp" />
               共享屏幕
             </Button>
-            <Button
-              :disabled="captureStarting"
-              :type="
-                captureActive && captureMode === 'camera'
-                  ? 'primary'
-                  : 'default'
-              "
-              @click="startCapture('camera')"
-            >
-              <IconifyIcon :icon="platformUiIcons.camera" />
-              摄像头
-            </Button>
           </div>
           <div class="capture-direct-actions">
-            <slot name="capture-settings"></slot>
-            <Button
-              :disabled="!captureActive || liveCapturing"
-              @click="openAreaPicker"
-            >
+            <Button :disabled="!captureActive" @click="openAreaPicker">
               <IconifyIcon :icon="platformUiIcons.scan" />
               选择区域
             </Button>
             <Button
               v-if="compactCapture"
-              :disabled="!captureActive || liveCapturing"
+              :disabled="!captureActive"
               @click="captureFrame"
             >
               <IconifyIcon :icon="platformUiIcons.camera" />
               捕获当前帧
             </Button>
-            <Button
-              :danger="liveCapturing"
-              :disabled="!captureActive || !liveCapture"
-              :type="liveCapturing ? 'primary' : 'default'"
-              @click="toggleLive"
-            >
-              <IconifyIcon
-                :icon="
-                  liveCapturing ? platformUiIcons.square : platformUiIcons.radio
-                "
-              />
-              {{ liveCapturing ? '停止实时' : '开始实时' }}
-            </Button>
           </div>
           <div class="capture-status" role="status" aria-live="polite">
             <span v-if="captureStarting">等待画面授权…</span>
-            <span v-else-if="liveSubmitting">
-              实时运行中：正在生成，完成后检测下一帧。
-            </span>
-            <span v-else-if="liveCapturing">实时运行中：等待画面变化。</span>
             <span v-else-if="captureActive">
-              画面已连接，尚未开启实时生成。
+              可选取区域，捕获后自动停止共享。
             </span>
-            <span v-else>选择画面来源，填写指令后开始。</span>
+            <span v-else>共享窗口并截图，确认后手动生成。</span>
             <span v-if="captureActive && captureCrop">
               捕获区域 {{ captureCrop.width }} × {{ captureCrop.height }}
             </span>
             <span v-else-if="captureActive">当前使用完整画面</span>
-            <span v-if="captureActive && !compactCapture">
-              检测间隔 {{ refreshRate ?? 500 }} ms
-            </span>
           </div>
           <div class="capture-direct-actions utility-row">
             <Button
@@ -921,7 +778,7 @@ onBeforeUnmount(() => {
             </Button>
             <Button
               v-if="!compactCapture"
-              :disabled="!captureActive || liveCapturing"
+              :disabled="!captureActive"
               @click="captureFrame"
             >
               捕获当前帧

@@ -48,6 +48,7 @@ export default apiHandler(async (event) => {
     ? input.name
     : `${input.name}${extension}`;
   const sql = useDatabase();
+  let category = input.generationCategory;
   if (input.folderId) {
     const [folder] = await sql<
       { generationCategory: null | string; id: string; kind: string }[]
@@ -67,12 +68,19 @@ export default apiHandler(async (event) => {
         '不能直接把资产登记到收藏文件夹',
       );
     }
+    category ??= folder.generationCategory === 'lora' ? 'lora' : undefined;
     if (input.generationCategory)
       assertAssetFolderCategory(
         input.generationCategory,
         folder.generationCategory,
       );
   }
+  if (category === 'lora')
+    throw new ApiError(
+      400,
+      'INVALID_LORA_ASSET',
+      'LoRA 目录仅支持 .safetensors 模型文件',
+    );
   await sql.begin(async (transaction) => {
     await transaction`
       INSERT INTO assets (

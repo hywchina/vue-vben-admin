@@ -352,12 +352,12 @@ export class LoraTrainingWorker {
         await transaction`
           INSERT INTO assets (
             id, project_id, name, description, kind, source, source_app_key,
-            source_job_id, owner_id, status, saved_at
+            source_job_id, owner_id, status, saved_at, generation_category
           ) VALUES (
             ${assetId}, ${job.projectId}, ${generatedName.filename},
             ${`由 ${job.jobName} 训练生成，可供同项目生成能力复用。`},
             'model', 'workflow', 'lora-training', ${job.jobId},
-            ${job.createdBy}, 'available', now()
+            ${job.createdBy}, 'available', now(), 'lora'
           )
         `;
         await transaction`

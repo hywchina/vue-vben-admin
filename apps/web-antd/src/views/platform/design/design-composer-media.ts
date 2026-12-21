@@ -6,6 +6,8 @@ export const referenceImageSlots: CapabilityField[] = [
   '底图',
   '设计参考',
   '材质参考',
+  '参考图 3',
+  '参考图 4',
 ].map((label, assetIndex) => ({
   acceptedKinds: ['image'],
   advanced: false,
@@ -23,6 +25,8 @@ export const referenceImagePlaceholders = [
   '以图1为底图，描述你想修改的内容',
   '以图1为底图，参考图2调整设计',
   '以图1为空间基础，融入图2的设计和图3的材质',
+  '以图1为底图，分别说明图2、图3、图4的参考内容',
+  '以图1为底图，分别说明图2至图5的参考内容',
 ];
 
 export function compactImageSelection(

@@ -9,7 +9,7 @@ interface AssetViewRow {
   description: string;
   favorite: boolean;
   folderId: null | string;
-  generationCategory: 'cabin' | 'cmf' | 'component' | 'report' | null;
+  generationCategory: 'cabin' | 'cmf' | 'component' | 'lora' | 'report' | null;
   id: string;
   kind: AssetKind;
   mimeType: string;
@@ -128,6 +128,7 @@ export async function listAssetViews(
       | 'cabin'
       | 'cmf'
       | 'component'
+      | 'lora'
       | 'report'
       | 'unclassified';
     keyword?: string;

@@ -47,6 +47,43 @@ try {
   const login = await api('/auth/login', { username, password });
   token = login.accessToken;
   const project = await api('/projects', { name: username });
+  const lora = await api('/asset-folders', {
+    projectId: project.id,
+    name: '训练产物',
+    generationCategory: 'lora',
+  });
+  assert.equal(lora.generationCategory, 'lora');
+  await api(
+    '/assets/text',
+    {
+      projectId: project.id,
+      name: '拒绝文本',
+      content: '文本',
+      folderId: lora.id,
+    },
+    400,
+  );
+  const model = {
+    projectId: project.id,
+    name: '验收模型',
+    filename: 'style.safetensors',
+    kind: 'model',
+    mimeType: 'application/octet-stream',
+    sizeBytes: 512,
+  };
+  await api(
+    '/assets/uploads',
+    { ...model, filename: 'wrong.onnx', folderId: lora.id },
+    400,
+  );
+  const registered = await api('/assets/uploads', {
+    ...model,
+    folderId: lora.id,
+    generationCategory: 'lora',
+  });
+  const [registeredModel] =
+    await sql`SELECT generation_category FROM assets WHERE id=${registered.asset.id}`;
+  assert.equal(registeredModel?.generation_category, 'lora');
   const foreignProject = await api('/projects', { name: `${username}-other` });
   const foreignFolder = await api('/asset-folders', {
     projectId: foreignProject.id,

@@ -1,4 +1,9 @@
-export type AssetGenerationCategory = 'cabin' | 'cmf' | 'component' | 'report';
+export type AssetGenerationCategory =
+  | 'cabin'
+  | 'cmf'
+  | 'component'
+  | 'lora'
+  | 'report';
 
 export type AssetType =
   | 'archive'

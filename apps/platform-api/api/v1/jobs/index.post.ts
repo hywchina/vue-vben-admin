@@ -29,6 +29,7 @@ import {
   validateOptionalLora,
 } from '~/utils/domain/workflows/optional-lora';
 import {
+  expandReferenceWorkflow,
   referenceImageEditKey,
   referenceImageWorkflow,
 } from '~/utils/domain/workflows/reference-image-edit';
@@ -110,7 +111,7 @@ export default apiHandler(async (event) => {
       throw new ApiError(
         400,
         'REFERENCE_EDIT_IMAGE_COUNT_INVALID',
-        '参考图编辑需要 1 至 3 张图片',
+        '参考图编辑需要 1 至 5 张图片（含底图）',
       );
   }
   const localEdit =
@@ -256,6 +257,16 @@ export default apiHandler(async (event) => {
   }
   if (capability) {
     try {
+      if (referenceEdit && input.inputAssetIds.length > 3) {
+        capability = {
+          ...capability,
+          ...expandReferenceWorkflow(
+            capability.apiJson,
+            capability.parameterSchema,
+            input.inputAssetIds.length,
+          ),
+        };
+      }
       let parameters = input.parameters;
       if (imageGenerationCountField(input.appKey)) {
         input.parameters = normalizeImageGenerationParameters(

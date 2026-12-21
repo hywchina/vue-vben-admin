@@ -7,6 +7,7 @@ export const ASSET_GENERATION_CATEGORIES = [
   'component',
   'cabin',
   'report',
+  'lora',
 ] as const;
 export const assetListQuerySchema = z
   .object({

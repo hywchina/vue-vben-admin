@@ -1382,7 +1382,7 @@ async function run() {
     { body: { projectId: referenceProjectId }, session: user1 },
   );
   const referenceConversationId = referenceConversation.envelope.data.id;
-  const referenceAssets = Array.from({ length: 4 }, () => randomUUID());
+  const referenceAssets = Array.from({ length: 6 }, () => randomUUID());
   await sql.begin(async (tx) => {
     for (const id of referenceAssets) {
       await tx`INSERT INTO assets (id, project_id, name, kind, owner_id, status, saved_at)
@@ -1397,7 +1397,7 @@ async function run() {
     designMode: 'cmf',
     parameterValues: { generationCount: 8, prompt: '保留布局，融入参考设计' },
     inputAssetIds: Object.fromEntries(
-      referenceAssets.slice(0, 3).map((id, index) => [index, id]),
+      referenceAssets.slice(0, 5).map((id, index) => [index, id]),
     ),
   };
   await apiRequest(referenceDraftPath, {
@@ -1461,6 +1461,8 @@ async function run() {
   for (const [index, appKey] of [
     'single-image-edit',
     'image-edit-kv',
+    'multi-image-edit',
+    'multi-image-edit',
     'multi-image-edit',
   ].entries()) {
     const submissionConversation = await apiRequest<{ id: string }>(

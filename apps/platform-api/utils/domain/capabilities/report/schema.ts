@@ -143,6 +143,16 @@ export function safeReportFilename(title: string, format: ReportFormat) {
     .replaceAll(/[\\/:*?"<>|]/g, ' ')
     .replaceAll(/\s+/g, ' ')
     .trim()
-    .slice(0, 80);
-  return `${stem || '项目设计报告'}.${format}`;
+    .replace(/\.(?:docx|pptx|md)$/iu, '')
+    .replace(/[. ]+$/u, '');
+  // Truncate on character boundaries, leaving space for the extension.
+  let limited = '';
+  const encoder = new TextEncoder();
+  let length = 0;
+  for (const character of stem) {
+    length += encoder.encode(character).length;
+    if (length > 250) break;
+    limited += character;
+  }
+  return `${limited || '项目设计报告'}.${format}`;
 }
