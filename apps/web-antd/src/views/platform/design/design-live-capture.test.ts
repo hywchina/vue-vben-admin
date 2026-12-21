@@ -360,7 +360,7 @@ describe('design inline live editing integration', () => {
       root.querySelectorAll('[data-testid="capture-instance"]'),
     ).toHaveLength(1);
     expect(root.textContent).toContain(
-      '实时画面预览、共享与捕获操作已移至主输入框',
+      '请在主输入框共享窗口、选择区域并捕获当前帧',
     );
     await mocks.capture.stopLiveCapture(session);
     expect(mocks.cancel).not.toHaveBeenCalled();
