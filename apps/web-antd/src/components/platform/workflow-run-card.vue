@@ -19,15 +19,12 @@ import {
   assetTypeIcons,
   assetTypeLabels,
 } from '#/modules/platform/asset-types';
+import { cameraViewDescriptors } from '#/modules/platform/camera-angles';
 import {
-  cameraViewDescriptors,
-  distanceCameraPreset,
-  horizontalCameraPreset,
-  verticalCameraPreset,
-} from '#/modules/platform/camera-angles';
-import {
+  cameraViewDetails,
   cameraViewsKey,
   cameraViewValues,
+  isCameraPreviewText,
 } from '#/modules/platform/camera-views';
 import {
   retiredBaseEditKey,
@@ -126,9 +123,7 @@ const cameraViews = computed(() => {
       ? configured.map((view, index) => ({
           ...view,
           index,
-          horizontalLabel: horizontalCameraPreset(view.horizontal).label,
-          verticalLabel: verticalCameraPreset(view.vertical).label,
-          distanceLabel: distanceCameraPreset(view.zoom).label,
+          ...cameraViewDetails(view),
         }))
       : cameraViewDescriptors(props.fields, props.job.parameters);
   const count = props.job.parameters[imageGenerationCountKey];
@@ -233,7 +228,11 @@ const imageComparison = computed(() => {
 });
 const showInlineResultActions = computed(() => !outputLightboxOpen.value);
 const promptEntry = computed(() => {
-  if (cameraViews.value.length > 0) return undefined;
+  if (
+    props.job.appKey === 'camera-control-multi' ||
+    cameraViews.value.length > 0
+  )
+    return undefined;
   const historicalPrompt = props.job.parameters.prompt;
   if (
     [retiredBaseEditKey, retiredLoraTextKey].includes(props.job.appKey) &&
@@ -270,7 +269,12 @@ const roundInputText = computed(() => {
 const parameterEntries = computed(() => {
   const labels = new Map(props.fields.map((field) => [field.key, field.label]));
   return Object.entries(props.job.parameters)
-    .filter(([, value]) => value !== undefined && value !== '')
+    .filter(
+      ([key, value]) =>
+        !isCameraPreviewText(props.job.appKey, key) &&
+        value !== undefined &&
+        value !== '',
+    )
     .map(([key, value]) => ({
       key,
       label: key === 'optionalLora' ? 'LoRA' : (labels.get(key) ?? key),

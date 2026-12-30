@@ -214,6 +214,7 @@ export function planImageGeneration(
   outputSchema: unknown,
   count: number,
   configuredViews?: unknown,
+  designMode?: string,
 ) {
   readImageGenerationCount(count);
   const graph = parseApiWorkflow(apiJson);
@@ -260,7 +261,7 @@ export function planImageGeneration(
     if (count < selected.length) throw new Error('生成数量不能少于已选视角数');
     camera = {
       ...camera,
-      views: selected.map((view) => cameraViewPrompt(view)),
+      views: selected.map((view) => cameraViewPrompt(view, designMode)),
     };
   }
   const images: Array<WorkflowOutputDefinition & { count: number }> = [

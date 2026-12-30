@@ -5,38 +5,37 @@ import { computed, ref } from 'vue';
 
 import { IconifyIcon } from '@vben/icons';
 
-import { Button, Checkbox, message, Popover, Select } from 'ant-design-vue';
+import { Button, Checkbox, message, Popover } from 'ant-design-vue';
 
 import {
-  distanceCameraPresets,
-  horizontalCameraPresets,
-  verticalCameraPresets,
-} from '#/modules/platform/camera-angles';
-import {
   cameraViewDescription,
+  cameraViewDetails,
   cameraViewLabel,
   cameraViewValues,
 } from '#/modules/platform/camera-views';
 import { platformUiIcons } from '#/modules/platform/ui-icons';
 
-const props = defineProps<{ count?: unknown; value: unknown }>();
+import CameraPoseEditor from './camera-pose-editor.vue';
+
+const props = defineProps<{
+  count?: unknown;
+  defaults?: unknown;
+  previewUrl?: string;
+  value: unknown;
+}>();
 const emit = defineEmits<{ change: [value: CameraView[]] }>();
 const open = ref(false);
 const editing = ref<CameraView>();
 const views = computed(() => cameraViewValues(props.value));
 const selected = computed(() => views.value.filter(({ enabled }) => enabled));
-const horizontalOptions = horizontalCameraPresets.map(({ label, value }) => ({
-  label,
-  value,
-}));
-const verticalOptions = verticalCameraPresets.map(({ label, value }) => ({
-  label,
-  value,
-}));
-const distanceOptions = distanceCameraPresets.map(({ label, value }) => ({
-  label,
-  value: value === 4 ? 5 : value,
-}));
+function edit(view: CameraView) {
+  open.value = false;
+  editing.value = { ...view };
+}
+function closeEditor() {
+  editing.value = undefined;
+  open.value = true;
+}
 const outputPlan = computed(() => {
   const total =
     typeof props.count === 'number' ? props.count : selected.value.length;
@@ -53,6 +52,10 @@ function update(next: CameraView[]) {
     .map(
       ({ horizontal, vertical, zoom }) => `${horizontal}/${vertical}/${zoom}`,
     );
+  if (signatures.length > 8) {
+    message.warning('最多可选 8 个视角，请先取消一项');
+    return false;
+  }
   if (new Set(signatures).size !== signatures.length) {
     message.warning('已选视角的方向、俯仰和景别不能完全相同');
     return false;
@@ -75,7 +78,7 @@ function saveEdit() {
       views.value.map((item) => (item.id === next.id ? { ...next } : item)),
     )
   )
-    editing.value = undefined;
+    closeEditor();
 }
 </script>
 <template>
@@ -84,7 +87,6 @@ function saveEdit() {
     placement="top"
     trigger="click"
     overlay-class-name="camera-view-popover"
-    @open-change="editing = undefined"
   >
     <template #content>
       <section
@@ -94,9 +96,14 @@ function saveEdit() {
       >
         <header>
           <strong>视角选择</strong>
-          <small>可多选，每项均可调整</small>
+          <small>可多选，每个视角均可单独调整</small>
         </header>
-        <div v-for="view in views" :key="view.id" class="view-item">
+        <div
+          v-for="view in views"
+          :key="view.id"
+          class="view-item"
+          :class="{ 'view-item--selected': view.enabled }"
+        >
           <div class="view-row">
             <Checkbox
               :checked="view.enabled"
@@ -105,63 +112,19 @@ function saveEdit() {
             >
               <span>{{ cameraViewLabel(view) }}</span>
               <small>
-                {{
-                  verticalCameraPresets.find(
-                    (item) => item.value === view.vertical,
-                  )?.label
-                }}
-                ·
-                {{
-                  view.zoom === 1 ? '远景' : view.zoom === 8 ? '特写' : '中景'
-                }}
+                {{ cameraViewDetails(view).verticalLabel }} ·
+                {{ cameraViewDetails(view).distanceLabel }}
               </small>
             </Checkbox>
             <Button
               type="text"
               size="small"
               :aria-label="`调整${cameraViewLabel(view)}`"
-              @click="editing = { ...view }"
+              @click="edit(view)"
             >
+              <IconifyIcon :icon="platformUiIcons.slidersHorizontal" />
               调整
             </Button>
-          </div>
-          <div
-            v-if="editing?.id === view.id"
-            class="view-editor"
-            aria-label="调整视角"
-          >
-            <div class="view-editor-fields">
-              <label>
-                <span>方向</span>
-                <Select
-                  v-model:value="editing.horizontal"
-                  aria-label="方向"
-                  :options="horizontalOptions"
-                />
-              </label>
-              <label>
-                <span>俯仰</span>
-                <Select
-                  v-model:value="editing.vertical"
-                  aria-label="俯仰"
-                  :options="verticalOptions"
-                />
-              </label>
-              <label>
-                <span>景别</span>
-                <Select
-                  v-model:value="editing.zoom"
-                  aria-label="景别"
-                  :options="distanceOptions"
-                />
-              </label>
-            </div>
-            <div class="view-editor-actions">
-              <Button size="small" @click="editing = undefined">取消</Button>
-              <Button size="small" type="primary" @click="saveEdit">
-                保存调整
-              </Button>
-            </div>
           </div>
         </div>
         <p v-if="selected.length" class="view-plan" aria-live="polite">
@@ -178,29 +141,42 @@ function saveEdit() {
     </template>
     <button
       class="camera-view-trigger"
+      :class="{ 'camera-view-trigger--open': open }"
+      :aria-expanded="open"
+      :aria-label="`视角选择，已选 ${selected.length} 个视角`"
       type="button"
       data-param-key="cameraViews"
       :title="selected.map(cameraViewDescription).join('；')"
     >
-      <IconifyIcon :icon="platformUiIcons.slidersHorizontal" />
+      <IconifyIcon :icon="platformUiIcons.camera" />
       <span>视角选择</span>
       <strong>
-        {{ selected.length ? `已选 ${selected.length} 项` : '请选择' }}
+        {{ selected.length }}
       </strong>
       <IconifyIcon :icon="platformUiIcons.chevronDown" />
     </button>
   </Popover>
+  <CameraPoseEditor
+    v-if="editing"
+    v-model="editing"
+    :preset="cameraViewValues(defaults).find((v) => v.id === editing?.id)"
+    :preview-url="previewUrl"
+    @cancel="closeEditor"
+    @save="saveEdit"
+  />
 </template>
 <style scoped>
 .camera-view-picker {
-  width: min(360px, calc(100vw - 64px));
+  width: min(398px, calc(100vw - 64px));
+  max-height: min(680px, calc(100dvh - 112px));
+  overflow: auto;
+  overscroll-behavior: contain;
   color: var(--rail-theme-text, #32323b);
 }
 
 .camera-view-picker header,
 .view-row,
 .camera-view-picker footer,
-.view-editor-actions,
 .camera-view-trigger {
   display: flex;
   gap: 8px;
@@ -208,11 +184,12 @@ function saveEdit() {
 }
 
 .camera-view-picker header {
-  margin-bottom: 10px;
+  margin: 2px 2px 12px;
 }
 
 .camera-view-picker strong {
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .camera-view-picker small,
@@ -224,7 +201,8 @@ function saveEdit() {
 
 .view-row {
   justify-content: space-between;
-  min-height: 38px;
+  min-height: 41px;
+  padding: 0 7px 0 10px;
 }
 
 .view-row small {
@@ -233,34 +211,6 @@ function saveEdit() {
 
 .view-row :deep(.ant-checkbox-wrapper) {
   flex: 1;
-}
-
-.view-editor {
-  padding: 10px;
-  margin: 4px 0 8px;
-  background: var(--rail-theme-surface, #f7f4f4);
-  border-radius: 8px;
-}
-
-.view-editor-fields {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
-  gap: 8px;
-}
-
-.view-editor-fields label {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-
-.view-editor-fields :deep(.ant-select) {
-  width: 100%;
-}
-
-.view-editor-actions {
-  justify-content: flex-end;
-  margin-top: 10px;
 }
 
 .view-plan {
@@ -274,22 +224,107 @@ function saveEdit() {
   border-top: 1px solid var(--rail-theme-border, #e5e7eb);
 }
 
-.camera-view-trigger {
-  padding: 6px 2px;
-  color: var(--rail-theme-text, #32323b);
+.view-item {
+  margin: 3px 0;
+  border-radius: 8px;
+}
+
+.view-item--selected {
+  background: color-mix(
+    in srgb,
+    var(--rail-theme-accent, #e83d66) 8%,
+    transparent
+  );
+}
+
+.view-row button {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  height: 28px;
+  padding: 0 7px;
+  font-size: 13px;
+  color: var(--rail-theme-secondary, #616875);
+  border-radius: 6px;
+}
+
+.view-item--selected .view-row :deep(.ant-checkbox-wrapper),
+.view-item--selected .view-row button {
+  font-weight: 500;
+  color: var(--rail-theme-accent, #c91d49);
+}
+
+.view-row button:hover,
+.view-row button:focus-visible {
+  color: var(--rail-theme-accent, #c91d49);
+  background: var(--rail-theme-surface, #fff);
+  border-color: var(--rail-theme-accent, #e83d66);
+}
+
+.camera-view-picker footer button {
+  height: 31px;
+  padding: 0 17px;
+  border-radius: 7px;
+}
+
+button.camera-view-trigger[data-param-key] {
+  --camera-accent: var(--rail-theme-accent, #e83d66);
+
+  display: inline-flex;
+  flex: none;
+  gap: 7px;
+  justify-content: center;
+  height: 36px;
+  padding: 0 10px;
+  font-weight: 600;
+  color: var(--camera-accent);
   white-space: nowrap;
   cursor: pointer;
-  background: transparent;
-  border: 0;
+  background: color-mix(in srgb, var(--camera-accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--camera-accent) 70%, transparent);
+  border-radius: 9px;
 }
 
 .camera-view-trigger strong {
-  font-weight: 500;
-  color: var(--rail-theme-accent, #bb1b21);
+  min-width: 21px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: white;
+  text-align: center;
+  background: var(--camera-accent);
+  border-radius: 12px;
+}
+
+button.camera-view-trigger[data-param-key]:is(
+    :hover,
+    :focus-visible,
+    .camera-view-trigger--open
+  ) {
+  color: #fff;
+  background: var(--camera-accent);
+  border-color: var(--camera-accent);
+}
+
+.camera-view-trigger:is(:hover, :focus-visible, .camera-view-trigger--open)
+  strong {
+  color: var(--camera-accent);
+  background: #fff;
 }
 
 .camera-view-trigger :deep(svg) {
   width: 14px;
   height: 14px;
+}
+
+.camera-view-trigger :deep(svg:first-child) {
+  width: 17px;
+  height: 17px;
+}
+
+.camera-view-trigger--open :deep(svg:last-child) {
+  transform: rotate(180deg);
 }
 </style>

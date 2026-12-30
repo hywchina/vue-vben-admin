@@ -13,6 +13,7 @@ import { cameraViewsKey } from '#/modules/platform/camera-views';
 import { platformUiIcons } from '#/modules/platform/ui-icons';
 
 const props = defineProps<{
+  cameraPreviewUrl?: string;
   field: CapabilityField;
   generationCount?: unknown;
   parameters?: Record<string, unknown>;
@@ -68,6 +69,8 @@ function randomizeSeed() {
     v-else-if="field.key === cameraViewsKey"
     :value="value"
     :count="generationCount"
+    :preview-url="cameraPreviewUrl"
+    :defaults="field.defaultValue"
     @change="emit('change', $event)"
   />
   <Popover

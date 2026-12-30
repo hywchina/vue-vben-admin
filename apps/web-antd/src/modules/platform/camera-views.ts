@@ -16,6 +16,37 @@ export interface CameraView {
 }
 export const cameraViewsKey = 'cameraViews';
 
+// The published multi-camera workflow exports a preview widget as editable text.
+// Preserve original fields for draft restoration and execution, only project the UI.
+export function isCameraPreviewText(appKey: string | undefined, key: string) {
+  return appKey === 'camera-control-multi' && key === 'auto_n60_text_f92cbcab';
+}
+
+export function cameraFormFields(
+  appKey: string | undefined,
+  fields: CapabilityField[],
+) {
+  if (appKey !== 'camera-control-multi') return fields;
+  const visible = fields
+    .filter(({ key }) => !isCameraPreviewText(appKey, key))
+    .map((field) =>
+      field.key === 'auto_n68_text_e6e9a2a3'
+        ? { ...field, label: '反向提示词' }
+        : field,
+    );
+  return [
+    ...visible.filter((field) => field.key === cameraViewsKey),
+    ...visible.filter((field) => field.key !== cameraViewsKey),
+  ];
+}
+
+export function cameraSelectionSummary(value: unknown) {
+  const count = cameraViewValues(value).filter((view) => view.enabled).length;
+  return count
+    ? `已选择 ${count} 个视角，将分别生成对应的镜头效果`
+    : '请至少选择一个视角';
+}
+
 export function cameraViewValues(value: unknown): CameraView[] {
   return Array.isArray(value)
     ? value.filter((item): item is CameraView =>
@@ -32,21 +63,56 @@ export function cameraViewValues(value: unknown): CameraView[] {
 }
 
 export function cameraViewLabel(view: CameraView) {
-  return horizontalCameraPreset(view.horizontal).label;
+  const { horizontal, vertical } = view;
+  if (Math.abs(vertical) === 90) {
+    const label = vertical === 90 ? '顶视图' : '底视图';
+    return horizontal === 0 ? label : `${label} ${horizontal}°`;
+  }
+  const preset = horizontalCameraPreset(horizontal);
+  return horizontal === preset.value
+    ? preset.label
+    : `${preset.label} ${horizontal}°`;
+}
+
+export function cameraViewDetails(view: CameraView) {
+  const { vertical, zoom } = view;
+  const pitch = verticalCameraPreset(vertical);
+  const distance = distanceCameraPreset(zoom);
+  let verticalLabel = vertical === pitch.value ? pitch.label : `${vertical}°`;
+  if (vertical === 90) verticalLabel = '垂直向下';
+  if (vertical === -90) verticalLabel = '垂直向上';
+  return {
+    horizontalLabel: cameraViewLabel(view),
+    verticalLabel,
+    distanceLabel: [1, 5, 8].includes(zoom)
+      ? distance.label
+      : `${distance.label} ${zoom}`,
+  };
 }
 
 export function cameraViewDescription(view: CameraView) {
-  return `${cameraViewLabel(view)} / ${verticalCameraPreset(view.vertical).label} / ${distanceCameraPreset(view.zoom).label}`;
+  const { horizontalLabel, verticalLabel, distanceLabel } =
+    cameraViewDetails(view);
+  return `${horizontalLabel} / ${verticalLabel} / ${distanceLabel}`;
 }
 
 export function restoreCameraViews(
   fields: CapabilityField[],
   values: Record<string, unknown>,
 ) {
-  if (values[cameraViewsKey] !== undefined) return values[cameraViewsKey];
   const defaults = cameraViewValues(
     fields.find(({ key }) => key === cameraViewsKey)?.defaultValue,
   );
+  if (values[cameraViewsKey] !== undefined) {
+    const saved = cameraViewValues(values[cameraViewsKey]);
+    // Existing drafts retain their exact order and selection, including an empty selection.
+    return [
+      ...saved,
+      ...defaults
+        .filter((v) => !saved.some(({ id }) => id === v.id))
+        .map((v) => ({ ...v, enabled: false })),
+    ];
+  }
   const legacy = cameraViewDescriptors(fields, values);
   const count = values.generationCount;
   return defaults.map((view, index) => {

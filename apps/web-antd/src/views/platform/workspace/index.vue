@@ -52,6 +52,7 @@ import WorkflowRunCard from '#/components/platform/workflow-run-card.vue';
 import { assetTypeLabels } from '#/modules/platform/asset-types';
 import {
   cameraCountField,
+  cameraFormFields,
   cameraViewsKey,
   restoreCameraViews,
   setCameraViewParameters,
@@ -166,23 +167,24 @@ const mediaFields = computed(
       .filter((field) => mediaTypes.has(field.type))
       .toSorted((a, b) => (a.assetIndex ?? 0) - (b.assetIndex ?? 0)) ?? [],
 );
-const basicFields = computed(
-  () =>
-    capability.value?.fields.filter(
-      (field) =>
-        !field.advanced &&
-        !mediaTypes.has(field.type) &&
-        field.uiControl === 'default',
-    ) ?? [],
+const formFields = computed(() =>
+  cameraFormFields(capability.value?.appKey, capability.value?.fields ?? []),
 );
-const advancedFields = computed(
-  () =>
-    capability.value?.fields.filter(
-      (field) =>
-        field.advanced &&
-        !mediaTypes.has(field.type) &&
-        field.uiControl === 'default',
-    ) ?? [],
+const basicFields = computed(() =>
+  formFields.value.filter(
+    (field) =>
+      !field.advanced &&
+      !mediaTypes.has(field.type) &&
+      field.uiControl === 'default',
+  ),
+);
+const advancedFields = computed(() =>
+  formFields.value.filter(
+    (field) =>
+      field.advanced &&
+      !mediaTypes.has(field.type) &&
+      field.uiControl === 'default',
+  ),
 );
 const cameraFields = computed(
   () =>
@@ -1238,6 +1240,8 @@ onBeforeUnmount(() => {
               />
               <CameraViewPicker
                 v-else-if="field.key === cameraViewsKey"
+                :preview-url="cameraPreviewUrl"
+                :defaults="field.defaultValue"
                 :value="parameterValues[field.key]"
                 :count="parameterValues.generationCount"
                 @change="setFieldValue(field, $event)"

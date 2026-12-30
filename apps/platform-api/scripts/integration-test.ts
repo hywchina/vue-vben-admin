@@ -1506,9 +1506,9 @@ async function run() {
     },
   );
   const cameraViews = [
-    { id: 'view0', enabled: true, horizontal: 0, vertical: 60, zoom: 8 },
-    { id: 'view1', enabled: true, horizontal: 90, vertical: 0, zoom: 5 },
-    { id: 'view2', enabled: true, horizontal: 270, vertical: -30, zoom: 1 },
+    { id: 'view0', enabled: true, horizontal: 35, vertical: 12, zoom: 4.5 },
+    { id: 'view1', enabled: true, horizontal: 90, vertical: 90, zoom: 5 },
+    { id: 'view2', enabled: true, horizontal: 270, vertical: -90, zoom: 1 },
   ];
   const cameraDraft = `/design-conversations/${cameraScope.envelope.data.id}/drafts/camera-control-multi`;
   const cameraParameters = { cameraViews, generationCount: 8 };
@@ -1547,7 +1547,7 @@ async function run() {
       generationCount: 1,
     },
     {
-      cameraViews: [{ ...cameraViews[0], horizontal: 12 }],
+      cameraViews: [{ ...cameraViews[0], horizontal: 360 }],
       generationCount: 1,
     },
   ])

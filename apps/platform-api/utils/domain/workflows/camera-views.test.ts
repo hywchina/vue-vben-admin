@@ -28,19 +28,79 @@ const outputSchema = [
 ];
 
 describe('multi-view selection', () => {
-  it('keeps the five configured cameras and supplies all eight editable directions', async () => {
+  it('keeps the five configured cameras and adds two optional pole views to eight directions', async () => {
     const defaults = cameraViewsField(
       'camera-control-multi',
       await fixture(),
     )?.defaultValue;
     const views = parseCameraViews(defaults);
-    expect(views).toHaveLength(8);
+    expect(views).toHaveLength(10);
     expect(
       views
         .filter(({ enabled }) => enabled)
         .map(({ horizontal }) => horizontal),
     ).toEqual([45, 135, 270, 90, 180]);
     expect(new Set(views.map(({ horizontal }) => horizontal)).size).toBe(8);
+  });
+  it('supports ten slots but still limits active views to eight', async () => {
+    const views = parseCameraViews(
+      cameraViewsField('camera-control-multi', await fixture())?.defaultValue,
+    );
+    expect(views.slice(8).map((v) => [v.enabled, v.vertical])).toEqual([
+      [false, 90],
+      [false, -90],
+    ]);
+    expect(() =>
+      parseCameraViews(views.map((v) => ({ ...v, enabled: true }))),
+    ).toThrow('最多');
+    for (const invalid of [
+      { vertical: -91 },
+      { vertical: 91 },
+      { horizontal: 0.5 },
+      { zoom: 4.55 },
+      { zoom: 10.1 },
+      { id: 'view10' },
+    ])
+      expect(() => parseCameraViews([{ ...views[0], ...invalid }])).toThrow(
+        '配置无效',
+      );
+  });
+  it('passes continuous poses and both poles to the encoder, including cabin-specific instructions', async () => {
+    const graph = await fixture();
+    const input = [35, 36, 0, 0].map((horizontal, i) => ({
+      id: `view${i}`,
+      enabled: true,
+      horizontal,
+      vertical: [12, 12, 90, -90][i],
+      zoom: 4.5,
+    }));
+    const planned = (mode: string) => {
+      const plan = planImageGeneration(
+        'camera-control-multi',
+        graph,
+        outputSchema,
+        4,
+        input,
+        mode,
+      );
+      const prompt = plan.apply(structuredClone(graph));
+      return Object.values(prompt)
+        .filter((node) => node.class_type === 'TextEncodeQwenImageEditPlus')
+        .map((node) => node.inputs.prompt)
+        .filter((value) => typeof value === 'string')
+        .join('\n');
+    };
+    const parts = planned('component');
+    for (const h of [35, 36])
+      expect(parts).toContain(
+        `Azimuth ${h} degrees, elevation 12 degrees, zoom 4.5/10`,
+      );
+    expect(parts).toContain('TOP VIEW');
+    expect(parts).toContain('UNDERSIDE');
+    const cabin = planned('cabin');
+    expect(cabin).toContain('directly OVERHEAD');
+    expect(cabin).toContain('镜头垂直朝向正上方');
+    expect(cabin).not.toContain('UNDERSIDE');
   });
   it('validates choices, duplicates, empty selection, and the total cap', async () => {
     const graph = await fixture();
@@ -51,7 +111,7 @@ describe('multi-view selection', () => {
       vertical: 60,
       zoom: 8,
     };
-    expect(() => parseCameraViews([{ ...base, horizontal: 12 }])).toThrow(
+    expect(() => parseCameraViews([{ ...base, horizontal: 360 }])).toThrow(
       '配置无效',
     );
     expect(() => parseCameraViews([base, { ...base, id: 'view1' }])).toThrow(

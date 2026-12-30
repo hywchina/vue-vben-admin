@@ -7,22 +7,27 @@ const directions = [0, 45, 90, 135, 180, 225, 270, 315];
 const viewSchema = z
   .object({
     enabled: z.boolean(),
-    horizontal: z.number().refine((value) => directions.includes(value)),
-    id: z.string().regex(/^view[0-7]$/),
-    vertical: z.number().refine((value) => [-30, 0, 30, 60].includes(value)),
-    zoom: z.number().refine((value) => [1, 5, 8].includes(value)),
+    horizontal: z.number().int().min(0).max(359),
+    id: z.string().regex(/^view[0-9]$/),
+    vertical: z.number().int().min(-90).max(90),
+    zoom: z
+      .number()
+      .min(0)
+      .max(10)
+      .refine((n) => Number.isInteger(n * 10)),
   })
   .strict();
 export type CameraView = z.infer<typeof viewSchema>;
 
 export function parseCameraViews(value: unknown, allowEmpty = false) {
-  const result = viewSchema.array().min(1).max(8).safeParse(value);
+  const result = viewSchema.array().min(1).max(10).safeParse(value);
   if (!result.success)
     throw new Error('视角配置无效，请重新选择方向、俯仰和景别');
   const views = result.data;
   if (new Set(views.map(({ id }) => id)).size !== views.length)
     throw new Error('视角编号不能重复');
   const selected = views.filter(({ enabled }) => enabled);
+  if (selected.length > 8) throw new Error('最多可选 8 个视角');
   if (!allowEmpty && selected.length === 0)
     throw new Error('请至少选择一个视角');
   const combinations = selected.map(
@@ -75,6 +80,10 @@ export function cameraViewsField(appKey: string, apiJson: unknown) {
         zoom: 5,
       });
   }
+  configured.push(
+    { enabled: false, horizontal: 0, id: 'view8', vertical: 90, zoom: 5 },
+    { enabled: false, horizontal: 0, id: 'view9', vertical: -90, zoom: 5 },
+  );
   return {
     acceptedKinds: [],
     advanced: false,
@@ -90,7 +99,22 @@ export function cameraViewsField(appKey: string, apiJson: unknown) {
   };
 }
 
-export function cameraViewPrompt(view: CameraView) {
+function pitchAnchor(v: number) {
+  if (v < -15) return 'low-angle shot';
+  if (v < 15) return 'eye-level shot';
+  return v < 45 ? 'elevated shot' : 'high-angle shot';
+}
+
+function yawDescription(h: number) {
+  if (h === 0) return 'directly in front';
+  if (h === 180) return 'directly behind';
+  return `${Math.min(h, 360 - h)} degrees from the front towards the ${h < 180 ? 'right' : 'left'}`;
+}
+
+// The camera LoRA needs a learned anchor. Feed the actual pose straight to
+// the text encoder as well: the upstream camera widget quantizes its inputs.
+export function cameraViewPrompt(view: CameraView, designMode?: string) {
+  const { horizontal: h, vertical: v, zoom } = view;
   const horizontal = [
     'front view',
     'front-right quarter view',
@@ -100,17 +124,32 @@ export function cameraViewPrompt(view: CameraView) {
     'back-left quarter view',
     'left side view',
     'front-left quarter view',
-  ][directions.indexOf(view.horizontal)];
-  const vertical = new Map([
-    [-30, 'low-angle shot'],
-    [0, 'eye-level shot'],
-    [30, 'elevated shot'],
-    [60, 'high-angle shot'],
-  ]).get(view.vertical);
-  const distance = new Map([
-    [1, 'wide shot'],
-    [5, 'medium shot'],
-    [8, 'close-up'],
-  ]).get(view.zoom);
-  return `<sks> ${horizontal} ${vertical} ${distance}`;
+  ][Math.round(h / 45) % 8];
+  const vertical = pitchAnchor(v);
+  let distance = 'medium shot';
+  if (zoom < 2) distance = 'wide shot';
+  if (zoom >= 6) distance = 'close-up';
+  const trigger = `<sks> ${horizontal} ${vertical} ${distance}`;
+  if (
+    directions.includes(h) &&
+    [-30, 0, 30, 60].includes(v) &&
+    [1, 5, 8].includes(zoom)
+  )
+    return trigger;
+  const pose = `Azimuth ${h} degrees, elevation ${v} degrees, zoom ${zoom}/10.`;
+  if (designMode === 'cabin' && Math.abs(v) === 90) {
+    if (v === 90)
+      return `<sks> top view high-angle shot ${distance}\nOrthographic floor plan photo from directly OVERHEAD, vertically down onto the seat cushions and the strip of aisle floor between them. Parallel edges, no vanishing point, aisle runs from top to bottom with constant width. ${pose}`;
+    return `<sks> bottom view ${distance}\n相机放在客室过道地面上，镜头垂直朝向正上方，正仰视图。画面中心是天花板，天花板和两侧行李架底面占满整幅画面，灯带在画面中完全平行，垂直贯穿画面。只拍天花板，不出现地板、车门或座椅。 ${pose}`;
+  }
+  if (v === 90)
+    return `${trigger}\nTOP VIEW. Camera directly overhead, looking vertically DOWN at the subject, perpendicular to the floor. Show the upper surfaces in a flat plan view. No horizon, no front elevation. ${pose}`;
+  if (v === -90)
+    return `<sks> bottom view eye-level shot ${distance}\nLook straight at the UNDERSIDE, as though the object were lying on its back with its base facing the lens. Flat front-on photo of the bottom only. The base fills the frame, no horizon. ${pose}`;
+  const yaw = yawDescription(h);
+  const pitch =
+    v === 0
+      ? 'at eye level'
+      : `${Math.abs(v)} degrees ${v > 0 ? 'above, looking down' : 'below, looking up'}`;
+  return `${trigger}\n${pose} Place the camera ${yaw}, ${pitch}. Frame at zoom ${zoom} on a scale from 0 (widest) to 10 (closest).`;
 }

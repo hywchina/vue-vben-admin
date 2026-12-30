@@ -83,6 +83,8 @@ import {
 import { assetTypeIcons } from '#/modules/platform/asset-types';
 import {
   cameraCountField,
+  cameraFormFields,
+  cameraSelectionSummary,
   cameraViewsKey,
   cameraViewValues,
   restoreCameraViews,
@@ -258,6 +260,32 @@ const multiAngleFile = ref<File>();
 const multiAngleSubmitting = ref(false);
 const multiAngleCount = ref(5);
 const multiAngleViews = ref<unknown>([]);
+const multiAngleDefaults = ref<unknown>([]);
+const multiAnglePreview = ref('');
+watch(
+  [multiAngleOpen, multiAngleMode, multiAngleFile, multiAngleOutput],
+  ([open, mode, file, output], _, cleanup) => {
+    multiAnglePreview.value = '';
+    if (!open || mode !== 'dialog' || !output) return;
+    if (file) {
+      const url = URL.createObjectURL(file);
+      multiAnglePreview.value = url;
+      cleanup(() => URL.revokeObjectURL(url));
+      return;
+    }
+    let current = true;
+    cleanup(() => {
+      current = false;
+    });
+    void getAssetPreviewApi(output.assetId)
+      .then((p) => {
+        if (current && p.mode === 'url') multiAnglePreview.value = p.url;
+      })
+      .catch(() => {
+        /* The controls still work without the optional image. */
+      });
+  },
+);
 const threeDOpen = ref(false);
 const threeDMode = ref<'choose' | 'dialog'>('choose');
 const threeDOutput = ref<PlatformJobOutput>();
@@ -589,14 +617,22 @@ const captureContextKey = computed(
     `${platformStore.currentProjectId}:${activeConversationId.value}:${effectiveApplicationKey.value}:${selectedModeKey.value}`,
 );
 const liveCaptureJobs = new Map<CaptureSession, string>();
-const scalarFields = computed(
-  () =>
-    capability.value?.fields.filter(
-      (field) =>
-        !mediaTypes.has(field.type) &&
-        field.uiControl === 'default' &&
-        !(localEdit.value && field.key === 'regionPrompts'),
-    ) ?? [],
+const multiCamera = computed(
+  () => effectiveApplicationKey.value === 'camera-control-multi',
+);
+const formFields = computed(() =>
+  cameraFormFields(
+    effectiveApplicationKey.value,
+    capability.value?.fields ?? [],
+  ),
+);
+const scalarFields = computed(() =>
+  formFields.value.filter(
+    (field) =>
+      !mediaTypes.has(field.type) &&
+      field.uiControl === 'default' &&
+      !(localEdit.value && field.key === 'regionPrompts'),
+  ),
 );
 const cameraFields = computed(
   () =>
@@ -606,8 +642,10 @@ const cameraFields = computed(
         field.uiControl.startsWith('camera-'),
     ) ?? [],
 );
-const promptField = computed(
-  () =>
+const promptField = computed(() => {
+  // A fallback textarea here would promote the negative prompt to the composer.
+  if (multiCamera.value) return undefined;
+  return (
     scalarFields.value.find(
       (field) =>
         field.key === 'prompt' && ['text', 'textarea'].includes(field.type),
@@ -616,12 +654,13 @@ const promptField = computed(
     scalarFields.value.find(
       (field) => field.type === 'text' && field.required,
     ) ??
-    (referenceEdit.value || localEdit.value ? referencePromptField : undefined),
-);
+    (referenceEdit.value || localEdit.value ? referencePromptField : undefined)
+  );
+});
 const compactFields = computed(() => {
-  const fields = capability.value?.fields ?? [];
+  const fields = formFields.value;
   const keys = capability.value?.presentation?.quickFieldKeys;
-  return keys
+  const quick = keys
     ? [
         ...fields.filter((field) => field.loraCapabilityCode),
         ...keys.flatMap(
@@ -634,6 +673,13 @@ const compactFields = computed(() => {
           !field.advanced &&
           ['boolean', 'number', 'select', 'text'].includes(field.type),
       );
+  if (!multiCamera.value) return quick;
+  return [
+    ...fields.filter((field) => field.key === cameraViewsKey),
+    ...quick.filter(
+      (field) => field.key !== cameraViewsKey && field.type !== 'textarea',
+    ),
+  ];
 });
 const draftMode = computed(() =>
   selectedModeKey.value === 'report' ? 'cabin' : selectedModeKey.value,
@@ -3477,7 +3523,8 @@ async function openMultiAngle(
         !multiAngleOpen.value
       )
         return;
-      multiAngleViews.value = restoreCameraViews(loaded.fields, {});
+      multiAngleDefaults.value = restoreCameraViews(loaded.fields, {});
+      multiAngleViews.value = multiAngleDefaults.value;
       multiAngleCount.value = cameraViewValues(multiAngleViews.value).filter(
         ({ enabled }) => enabled,
       ).length;
@@ -4255,6 +4302,7 @@ onBeforeUnmount(() => {
           <section
             v-if="composerSlots.length"
             class="composer-media-tray"
+            :class="{ 'composer-media-tray--camera': multiCamera }"
             data-testid="composer-media-tray"
           >
             <div
@@ -4413,6 +4461,13 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </div>
+            <span
+              v-if="multiCamera"
+              class="camera-selection-hint"
+              role="status"
+            >
+              {{ cameraSelectionSummary(parameterValues[cameraViewsKey]) }}
+            </span>
           </section>
           <input
             ref="composerFileInputRef"
@@ -4445,7 +4500,7 @@ onBeforeUnmount(() => {
               !$event.shiftKey && (runCapability(), $event.preventDefault())
             "
           />
-          <div v-else class="composer-no-prompt">
+          <div v-else-if="!multiCamera" class="composer-no-prompt">
             该应用主要使用图片或结构化参数，请添加素材或打开“更多”完成输入。
           </div>
           <p
@@ -4596,6 +4651,7 @@ onBeforeUnmount(() => {
               <div class="parameter-chips">
                 <div class="parameter-chips__scroll">
                   <DesignQuickField
+                    :camera-preview-url="cameraPreviewUrl"
                     v-for="field in compactDisplayFields"
                     :key="field.key"
                     :field="cameraCountField(field, parameterValues)"
@@ -4626,6 +4682,7 @@ onBeforeUnmount(() => {
                     </strong>
                   </button>
                   <DesignPromptTemplatePopover
+                    v-if="!multiCamera"
                     :mode="promptTemplateMode"
                     :context="promptTemplateContext"
                     :scope-key="captureContextKey"
@@ -4956,6 +5013,8 @@ onBeforeUnmount(() => {
             />
             <CameraViewPicker
               v-else-if="field.key === cameraViewsKey"
+              :preview-url="cameraPreviewUrl"
+              :defaults="field.defaultValue"
               :value="parameterValues[field.key]"
               :count="parameterValues.generationCount"
               @change="setFieldValue(field, $event)"
@@ -5249,6 +5308,8 @@ onBeforeUnmount(() => {
           <label for="multi-angle-generation-count">生成数量</label>
           <CameraViewPicker
             :value="multiAngleViews"
+            :preview-url="multiAnglePreview"
+            :defaults="multiAngleDefaults"
             :count="multiAngleCount"
             @change="setMultiAngleViews"
           />
@@ -6702,6 +6763,19 @@ main.design-page {
 .composer-media-tray {
   display: grid;
   padding: 2px 0 10px;
+}
+
+.composer-media-tray--camera {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding-bottom: 4px;
+}
+
+.camera-selection-hint {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--rail-theme-secondary, #667085);
 }
 
 .composer-input-assets {

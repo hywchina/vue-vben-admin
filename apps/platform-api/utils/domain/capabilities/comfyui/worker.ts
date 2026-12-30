@@ -900,6 +900,7 @@ export class ComfyUiWorker {
               job.outputSchema,
               count,
               views,
+              job.designMode,
             ).apply(materialized);
       if (
         ['camera-control-multi', 'camera-control-single'].includes(job.appKey)
