@@ -1509,9 +1509,14 @@ async function run() {
     { id: 'view0', enabled: true, horizontal: 35, vertical: 12, zoom: 4.5 },
     { id: 'view1', enabled: true, horizontal: 90, vertical: 90, zoom: 5 },
     { id: 'view2', enabled: true, horizontal: 270, vertical: -90, zoom: 1 },
+    { id: 'view3', enabled: false, horizontal: 180, vertical: 0, zoom: 5 },
   ];
   const cameraDraft = `/design-conversations/${cameraScope.envelope.data.id}/drafts/camera-control-multi`;
-  const cameraParameters = { cameraViews, generationCount: 8 };
+  const cameraParameters = {
+    auto_n60_text_f92cbcab: '<sks> back view eye-level shot medium shot',
+    cameraViews,
+    generationCount: 8,
+  };
   await apiRequest(cameraDraft, {
     method: 'PUT',
     session: user1,
@@ -1556,13 +1561,44 @@ async function run() {
       session: user1,
       expectedStatus: 400,
     });
-  const cameraJob = await apiRequest<{ parameters: unknown }>('/jobs', {
+  const cameraJob = await apiRequest<{
+    designConversationTitle: string;
+    parameters: unknown;
+  }>('/jobs', {
     body: { ...cameraJobInput, parameters: cameraParameters },
     session: user1,
   });
   assert(
     isDeepStrictEqual(cameraJob.envelope.data.parameters, cameraParameters),
     '任务未保存编辑视角和数量快照',
+  );
+  assert(
+    cameraJob.envelope.data.designConversationTitle === '多视角生成 · 3 个视角',
+    '多视角标题应只统计已选机位，不能使用提示词、候选数或出图数',
+  );
+  const legacyScope = await apiRequest<{ id: string }>(
+    '/design-conversations',
+    {
+      body: { projectId: referenceProjectId },
+      session: user1,
+    },
+  );
+  const legacyCameraJob = await apiRequest<{ designConversationTitle: string }>(
+    '/jobs',
+    {
+      body: {
+        ...cameraJobInput,
+        designConversationId: legacyScope.envelope.data.id,
+        parameters: {
+          auto_n60_text_f92cbcab: cameraParameters.auto_n60_text_f92cbcab,
+        },
+      },
+      session: user1,
+    },
+  );
+  assert(
+    legacyCameraJob.envelope.data.designConversationTitle === '多视角生成',
+    '旧版多视角请求未传机位列表时不应把工作流提示词当作会话名',
   );
   assert(
     base && reference && derivedMask && annotated,

@@ -255,6 +255,7 @@ export default apiHandler(async (event) => {
         if (field.nodeId === r.nodeId && field.inputName === r.inputName)
           input.parameters[field.key] = field.defaultValue;
   }
+  let automaticConversationTitle: string | undefined;
   if (capability) {
     try {
       if (referenceEdit && input.inputAssetIds.length > 3) {
@@ -278,6 +279,13 @@ export default apiHandler(async (event) => {
         const { count, views, workflowParameters } =
           splitImageGenerationParameters(input.parameters);
         parameters = workflowParameters;
+        if (input.appKey === 'camera-control-multi') {
+          // The workflow's camera prompt is not user-authored text.
+          const selected = views?.filter((view) => view.enabled).length;
+          automaticConversationTitle = selected
+            ? `多视角生成 · ${selected} 个视角`
+            : '多视角生成';
+        }
         if (count !== undefined)
           planImageGeneration(
             input.appKey,
@@ -318,16 +326,14 @@ export default apiHandler(async (event) => {
         workflowValidationErrorMessage(error),
       );
     }
+    automaticConversationTitle ??= deriveDesignConversationTitle(
+      input.parameters,
+      capability.parameterSchema,
+    );
   }
   const adapterConfigured = capability
     ? Boolean(getConfig().comfyuiApiUrl)
     : application.adapterConfigured;
-  const automaticConversationTitle = capability
-    ? deriveDesignConversationTitle(
-        input.parameters,
-        capability.parameterSchema,
-      )
-    : undefined;
   let initialStage = '外部能力适配器尚未配置';
   let notificationMessage = '任务记录已保存，但该应用尚未配置外部能力适配器。';
   if (adapterConfigured) {
