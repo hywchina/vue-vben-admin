@@ -42,6 +42,7 @@ import {
   finalText,
   textFactInstruction,
 } from './quality';
+import { referencePromptParameters } from './reference-prompt';
 
 interface ExecutionRow {
   apiJson: Record<string, unknown>;
@@ -871,7 +872,11 @@ export class ComfyUiWorker {
       prompt = materializeWorkflow(
         job.apiJson,
         job.parameterSchema,
-        workflowParameters,
+        referencePromptParameters(
+          job.appKey,
+          job.inputAssets.length,
+          workflowParameters,
+        ),
       );
       const { lora } = splitOptionalLora(job.parameters);
       if (lora)
