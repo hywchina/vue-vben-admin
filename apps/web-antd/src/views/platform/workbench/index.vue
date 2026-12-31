@@ -523,7 +523,7 @@ async function action(actionName: string, item: WorkbenchItem) {
 
 <template>
   <main class="workbench-page">
-    <header class="wb-heading">
+    <header class="wb-heading platform-page-heading">
       <div>
         <h1>设计工作台</h1>
         <p>继续设计，跟进任务，管理项目成果。</p>
@@ -907,7 +907,7 @@ async function action(actionName: string, item: WorkbenchItem) {
 .workbench-page {
   width: 100%;
   max-width: 1520px;
-  padding: 30px 36px 20px;
+  padding: 24px 24px 20px;
   margin: 0 auto;
 }
 
@@ -917,19 +917,6 @@ async function action(actionName: string, item: WorkbenchItem) {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 24px;
-}
-
-.wb-heading h1 {
-  margin: 0;
-  font-size: 27px;
-  font-weight: 600;
-  color: var(--rail-theme-text, #25303e);
-}
-
-.wb-heading p {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--rail-theme-secondary, #88929f);
 }
 
 .wb-heading :deep(.ant-btn) {
@@ -1138,15 +1125,6 @@ async function action(actionName: string, item: WorkbenchItem) {
 @media (max-width: 480px) {
   .workbench-page {
     padding: 16px 12px;
-  }
-
-  .wb-heading h1 {
-    font-size: 23px;
-  }
-
-  .wb-heading p {
-    max-width: 180px;
-    font-size: 12px;
   }
 
   .wb-heading {

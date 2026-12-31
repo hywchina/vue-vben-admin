@@ -17,8 +17,6 @@ import {
 } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { Page } from '@vben/common-ui';
-
 import {
   Alert,
   Button,
@@ -48,6 +46,7 @@ import {
   publishModelUpdateApi,
   putModelPartApi,
 } from '#/api/platform/models';
+import PageHeading from '#/components/platform/page-heading.vue';
 import StatusPill from '#/components/platform/status-pill.vue';
 import { usePlatformStore } from '#/store';
 
@@ -477,10 +476,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Page
-    title="模型管理"
-    description="管理员上传 ComfyUI 模型，校验入库后更新指定工作流的模型引用。"
-  >
+  <main class="platform-page">
+    <PageHeading
+      title="模型管理"
+      description="管理员上传 ComfyUI 模型，校验入库后更新指定工作流的模型引用。"
+    />
     <Spin :spinning="loading">
       <div class="models-toolbar">
         <Space>
@@ -926,7 +926,7 @@ onBeforeUnmount(() => {
         </template>
       </Table>
     </Modal>
-  </Page>
+  </main>
 </template>
 
 <style scoped>

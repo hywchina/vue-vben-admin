@@ -93,3 +93,33 @@ export function selectedAssetCategory(assets: PlatformAsset[]) {
     mixed: assets.some((asset) => asset.generationCategory !== category),
   };
 }
+
+// Image, text and 3D viewers own their preview request. Other formats follow the API's inline/media contract.
+export function assetDetailMode(
+  asset: Pick<PlatformAsset, 'mimeType' | 'type'>,
+) {
+  if (['image', 'model3d', 'text'].includes(asset.type)) return 'component';
+  const mime = asset.mimeType ?? '';
+  if (
+    /^(?:video|audio|text)\//u.test(mime) ||
+    mime === 'application/pdf' ||
+    mime === 'application/json'
+  )
+    return 'preview';
+  return 'download';
+}
+
+export function isTrainedLora(
+  asset: Pick<
+    PlatformAsset,
+    'generationCategory' | 'saved' | 'sourceAppKey' | 'status' | 'type'
+  >,
+) {
+  return (
+    asset.type === 'model' &&
+    asset.sourceAppKey === 'lora-training' &&
+    asset.generationCategory === 'lora' &&
+    asset.status === 'available' &&
+    asset.saved === true
+  );
+}

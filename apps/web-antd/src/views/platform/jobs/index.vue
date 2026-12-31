@@ -426,6 +426,17 @@ async function openConversation(job: PlatformJob) {
   align-items: center;
 }
 
+.job-toolbar__filters {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-toolbar__filters > * {
+  max-width: 100%;
+}
+
 .job-member-filter {
   width: 190px;
 }
@@ -591,7 +602,14 @@ async function openConversation(job: PlatformJob) {
     align-items: stretch;
   }
 
-  .job-search {
+  .job-toolbar__filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-search,
+  .job-member-filter,
+  .job-sort-filter {
     width: 100%;
   }
 

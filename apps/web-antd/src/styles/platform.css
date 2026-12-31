@@ -15,7 +15,7 @@
   --rail-success: #287a53;
   --rail-warning: #a56516;
   --rail-shadow: 0 12px 34px rgb(28 35 43 / 7%);
-  --rail-font-page-title: clamp(24px, 2.2vw, 34px);
+  --rail-font-page-title: clamp(24px, 2.2vw, 28px);
   --rail-font-section-title: 16px;
   --rail-font-card-title: 14px;
   --rail-font-body: 13px;
@@ -58,7 +58,7 @@
 .platform-page-heading h1 {
   margin: 0;
   font-size: var(--rail-font-page-title);
-  font-weight: 740;
+  font-weight: 700;
   line-height: 1.15;
   color: var(--rail-ink);
   letter-spacing: -0.035em;

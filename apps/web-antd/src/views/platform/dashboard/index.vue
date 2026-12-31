@@ -533,8 +533,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .home-page {
-  --home-accent: #c71938;
-  --home-accent-soft: #fff1f3;
+  --home-accent: var(--rail-theme-accent, #c71938);
+  --home-accent-soft: var(--rail-accent-soft-home, #fff1f3);
   --home-border: var(--rail-theme-border, #e4e7ec);
 
   min-height: 100%;

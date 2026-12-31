@@ -757,7 +757,15 @@ async function refreshDetails(reset: boolean) {
                 size="small"
                 type="primary"
                 @click="
-                  router.push({ path: '/assets', query: { type: 'model' } })
+                  router.push({
+                    path: '/assets',
+                    query: {
+                      projectId: job.projectId,
+                      assetId: job.outputAssetId || job.outputs[0]?.assetId,
+                      type: 'model',
+                      module: 'lora',
+                    },
+                  })
                 "
               >
                 查看模型
@@ -810,6 +818,7 @@ async function refreshDetails(reset: boolean) {
           </header>
           <LoraParameterField
             v-for="field in professionalFields"
+            show-path
             :key="field.path"
             :field="field"
             :value="loraFieldValue(field, parameters)"
@@ -905,14 +914,14 @@ async function refreshDetails(reset: boolean) {
 }
 
 .adapter-status--ready {
-  color: #276749;
+  color: var(--rail-success);
   background: var(--rail-theme-surface, #f3fbf6);
   border-color: var(--rail-theme-border, #b9dec8);
 }
 
 .adapter-status--offline,
 .adapter-status--missing {
-  color: #8a3f4c;
+  color: var(--rail-theme-accent, #8a3f4c);
   background: var(--rail-red-soft);
   border-color: var(--rail-theme-border, #e9bdc5);
 }

@@ -8,7 +8,7 @@ import type {
 
 import { computed, onMounted, reactive, ref } from 'vue';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import { useVbenModal } from '@vben/common-ui';
 
 import {
   Alert,
@@ -35,6 +35,7 @@ import {
   getWorkflowManagementApi,
   updateWorkflowApi,
 } from '#/api/platform';
+import PageHeading from '#/components/platform/page-heading.vue';
 
 import DesignModeEditor from './design-mode-editor.vue';
 import ParameterPresentationEditor from './parameter-presentation-editor.vue';
@@ -298,10 +299,11 @@ onMounted(loadOverview);
 
 <template>
   <ParameterPresentationEditor ref="presentationEditor" />
-  <Page
-    title="工作流管理"
-    description="注册 ComfyUI API 工作流、编辑中文名称、说明和默认提示词，并管理执行能力与发布状态。"
-  >
+  <main class="platform-page">
+    <PageHeading
+      title="工作流管理"
+      description="注册 ComfyUI API 工作流、编辑中文名称、说明和默认提示词，并管理执行能力与发布状态。"
+    />
     <div class="workflow-page">
       <Alert
         show-icon
@@ -547,7 +549,7 @@ onMounted(loadOverview);
         :capabilities="overview?.capabilities || []"
       />
     </EditorModal>
-  </Page>
+  </main>
 </template>
 
 <style scoped>

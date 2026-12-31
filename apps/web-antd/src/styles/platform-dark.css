@@ -16,6 +16,7 @@
   --rail-accent: #ff879b;
   --rail-accent-dark: #f26f86;
   --rail-accent-soft: #42222b;
+  --rail-accent-soft-home: var(--rail-accent-soft);
   --rail-success: #83d6ad;
   --rail-warning: #e7bd78;
   --rail-shadow: none;

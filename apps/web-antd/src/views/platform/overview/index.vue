@@ -1374,16 +1374,6 @@ function confirmDeleteProject(project: PlatformProject) {
   margin-bottom: 20px;
 }
 
-.projects-overview-page :deep(.platform-page-heading h1) {
-  font-size: var(--rail-font-page-title);
-  letter-spacing: -0.025em;
-}
-
-.projects-overview-page :deep(.platform-page-heading p) {
-  margin-top: 6px;
-  color: var(--rail-theme-secondary, #758194);
-}
-
 .projects-overview-page :deep(.platform-page-heading__extra .ant-btn) {
   height: 42px;
   padding-inline: 20px;

@@ -12,6 +12,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 
 import { IconifyIcon } from '@vben/icons';
+import { useUserStore } from '@vben/stores';
 
 import {
   Button,
@@ -44,8 +45,10 @@ import ImageLightbox from '#/components/platform/image-lightbox.vue';
 import {
   assetCategoryLabel,
   assetDateBoundary,
+  assetDetailMode,
   assetFolderOptions,
   assetGenerationModules,
+  isTrainedLora,
   selectedAssetCategory,
   sortBrowserAssets,
 } from '#/modules/platform/asset-browser';
@@ -62,6 +65,8 @@ import {
 import { platformUiIcons } from '#/modules/platform/ui-icons';
 import { usePlatformStore } from '#/store';
 
+import { importTrainingModel } from '../model-management/import-training-model';
+const userStore = useUserStore();
 const platformStore = usePlatformStore();
 const route = useRoute();
 const router = useRouter();
@@ -183,6 +188,9 @@ const visibleAssets = computed(() => {
       ),
   );
 });
+const archivedSampleCount = computed(
+  () => allProjectAssets.value.length - visibleAssets.value.length,
+);
 const projectOptions = computed(() => [
   { label: '全部项目', value: 'all' },
   ...platformStore.projects.map((project) => ({
@@ -474,8 +482,9 @@ function resetDetailPreview(assetId = '') {
   detailPreview.url = '';
 }
 
-function applyCachedDetailPreview(assetId: string) {
-  const cached = detailPreviewCache.get(assetId);
+function applyCachedDetailPreview(asset: PlatformAsset) {
+  const assetId = asset.id;
+  const cached = detailPreviewCache.get(`${asset.id}:${asset.version}`);
   if (!cached) return false;
   detailPreview.assetId = assetId;
   detailPreview.loading = false;
@@ -487,7 +496,12 @@ function applyCachedDetailPreview(assetId: string) {
 
 async function loadDetailPreview(asset: PlatformAsset) {
   resetDetailPreview(asset.id);
-  if (asset.type === 'image' || asset.type === 'text') return;
+  const mode = assetDetailMode(asset);
+  if (mode === 'component') return;
+  if (mode === 'download') {
+    detailPreview.unsupported = true;
+    return;
+  }
   const request = detailPreviewRequest;
   detailPreview.loading = true;
   try {
@@ -516,22 +530,18 @@ async function loadDetailPreview(asset: PlatformAsset) {
     } else {
       detailPreview.url = preview.url;
     }
-    detailPreviewCache.set(asset.id, {
-      text: detailPreview.text,
-      unsupported: false,
-      url: detailPreview.url,
-    });
+    if (preview.mode === 'inline')
+      detailPreviewCache.set(`${asset.id}:${asset.version}`, {
+        text: detailPreview.text,
+        unsupported: false,
+        url: detailPreview.url,
+      });
   } catch {
     if (
       request === detailPreviewRequest &&
       selectedAsset.value?.id === asset.id
     ) {
       detailPreview.unsupported = true;
-      detailPreviewCache.set(asset.id, {
-        text: '',
-        unsupported: true,
-        url: '',
-      });
     }
   } finally {
     if (
@@ -561,7 +571,7 @@ watch(
         void loadAssetPreview(asset, requestKey);
       }
     }
-    if (!applyCachedDetailPreview(asset.id)) {
+    if (!applyCachedDetailPreview(asset)) {
       await loadDetailPreview(asset);
     }
   },
@@ -870,27 +880,11 @@ watch(
 );
 
 async function openAssetDetail(asset: PlatformAsset) {
-  const previewPromise =
-    asset.type === 'image' || detailPreviewCache.has(asset.id)
-      ? undefined
-      : getAssetPreviewApi(asset.id);
   selectedAsset.value = asset;
   if (route.query.assetId !== asset.id) {
     await router.replace({
       query: { ...route.query, assetId: asset.id },
     });
-  }
-  if (!previewPromise) return;
-  const preview = await previewPromise;
-  if (preview.mode !== 'inline') return;
-  detailPreviewCache.set(asset.id, {
-    text: preview.content,
-    unsupported: false,
-    url: '',
-  });
-  if (selectedAsset.value?.id === asset.id) {
-    resetDetailPreview(asset.id);
-    applyCachedDetailPreview(asset.id);
   }
 }
 
@@ -1053,6 +1047,41 @@ function confirmBatchDelete() {
   });
 }
 
+const importing = ref(false);
+function confirmImport(asset: PlatformAsset) {
+  if (
+    importing.value ||
+    !isTrainedLora(asset) ||
+    !userStore.userRoles.includes('admin')
+  )
+    return;
+  Modal.confirm({
+    title: '将训练产物导入共享模型库？',
+    content: `${asset.name}（${asset.publicId}）将由浏览器传入管理员模型库。通过后台校验后，其他用户也可能在兼容工作流中选用。不会替换默认模型。`,
+    okText: '确认导入',
+    cancelText: '取消',
+    async onOk() {
+      if (importing.value) return;
+      importing.value = true;
+      try {
+        const created = await importTrainingModel(asset);
+        message.success(
+          created
+            ? '已提交校验，请到模型管理的上传任务查看进度'
+            : '模型库已有相同文件或正在校验，请到模型管理查看',
+        );
+      } catch (error) {
+        message.error(
+          error instanceof Error
+            ? error.message
+            : '导入失败，请到模型管理检查上传任务',
+        );
+      } finally {
+        importing.value = false;
+      }
+    },
+  });
+}
 async function openAssetContent(asset: PlatformAsset) {
   const result = await getAssetDownloadApi(asset.id);
   if (result.mode === 'url') {
@@ -1153,7 +1182,7 @@ async function saveAssetName() {
 
 <template>
   <main class="platform-page assets-page">
-    <header class="asset-page-header">
+    <header class="asset-page-header platform-page-heading">
       <h1>资产中心</h1>
       <div class="asset-page-header__actions">
         <Select
@@ -1384,7 +1413,12 @@ async function saveAssetName() {
         <div class="asset-results-heading">
           <span>
             {{ currentFolder?.name ?? moduleLabel }} ·
-            {{ filteredAssets.length }} 项资产
+            <template v-if="archivedSampleCount">
+              共 {{ allProjectAssets.length }} 项资产，显示
+              {{ filteredAssets.length }} 项（已隐藏
+              {{ archivedSampleCount }} 项部署验收样本）
+            </template>
+            <template v-else>{{ filteredAssets.length }} 项资产</template>
           </span>
           <Button
             size="small"
@@ -1828,7 +1862,9 @@ async function saveAssetName() {
           </div>
           <div>
             <span>创建时间</span>
-            <strong>{{ selectedAsset.createdAt }}</strong>
+            <time :datetime="selectedAsset.createdAt">
+              {{ new Date(selectedAsset.createdAt).toLocaleString('zh-CN') }}
+            </time>
           </div>
         </div>
         <div class="asset-lineage">
@@ -1846,6 +1882,28 @@ async function saveAssetName() {
             }}
           </small>
         </div>
+        <section v-if="isTrainedLora(selectedAsset)" class="training-import">
+          <p>
+            训练产物已保存到项目。管理员导入共享模型库并通过校验后，可在兼容工作流的
+            LoRA 菜单中选择。
+          </p>
+          <template v-if="userStore.userRoles.includes('admin')">
+            <Button
+              :loading="importing"
+              block
+              @click="confirmImport(selectedAsset)"
+            >
+              导入共享模型库
+            </Button>
+            <Button
+              block
+              type="link"
+              @click="router.push('/administration/models')"
+            >
+              查看模型管理
+            </Button>
+          </template>
+        </section>
         <Button
           block
           class="mt-4"
@@ -2734,6 +2792,21 @@ async function saveAssetName() {
 }
 
 /* C 版：固定模块栏、单行工具条、轻量文件卡。 */
+.training-import {
+  padding: 12px;
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--rail-steel);
+  background: var(--rail-mist);
+  border: 1px solid var(--rail-line);
+  border-radius: 8px;
+}
+
+.training-import p {
+  margin: 0 0 10px;
+}
+
 .assets-page {
   padding: 24px;
   background: var(--rail-mist);
@@ -2746,13 +2819,6 @@ async function saveAssetName() {
   justify-content: space-between;
   max-width: 1680px;
   margin: 0 auto 22px;
-}
-
-.asset-page-header h1 {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 650;
-  letter-spacing: -0.5px;
 }
 
 .asset-page-header__actions {
@@ -3179,10 +3245,6 @@ async function saveAssetName() {
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 16px;
-  }
-
-  .asset-page-header h1 {
-    font-size: 24px;
   }
 
   .asset-page-header__actions {

@@ -9,6 +9,7 @@ import LoraParameterLabel from './lora-parameter-label.vue';
 
 defineProps({
   field: { type: Object as PropType<LoraField>, required: true },
+  showPath: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
   options: {
     type: Array as PropType<Array<{ label: string; value: string }>>,
@@ -88,7 +89,7 @@ const modeLabels = { automatic: '自动', editable: '可编辑', fixed: '固定'
     <div v-else class="lora-readonly">
       {{ value === '' ? '空字符串' : String(value) }}
     </div>
-    <small class="lora-path">{{ field.path }}</small>
+    <small v-if="showPath" class="lora-path">{{ field.path }}</small>
   </div>
 </template>
 

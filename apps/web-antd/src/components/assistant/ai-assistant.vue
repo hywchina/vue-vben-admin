@@ -44,7 +44,11 @@ import {
   readDraggedImageName,
 } from './asset-image-drag';
 import assistantLogo from './assistant-logo.svg';
-import { assistantPanelSize, clampFloatingPosition } from './floating-position';
+import {
+  assistantLauncherPosition,
+  assistantPanelSize,
+  clampFloatingPosition,
+} from './floating-position';
 import { recoverAssistantReply } from './message-recovery';
 
 interface PendingFile {
@@ -73,10 +77,18 @@ const viewport = reactive({
   height: window.innerHeight,
 });
 const viewportOffset = reactive({ x: 0, y: 0 });
-const launcherPosition = ref({
-  x: viewport.width - 78,
-  y: viewport.height - 78,
-});
+let manuallyPositioned = false;
+// The fixed design composer owns its scroll area. Keep the launcher below Send.
+function defaultLauncherPosition() {
+  return route.path === '/design'
+    ? clampFloatingPosition(
+        { x: viewport.width - 78, y: viewport.height - 78 },
+        { width: 56, height: 56 },
+        viewport,
+      )
+    : assistantLauncherPosition(viewport);
+}
+const launcherPosition = ref(defaultLauncherPosition());
 const launcherStyle = computed(() => ({
   left: `${launcherPosition.value.x + viewportOffset.x}px`,
   top: `${launcherPosition.value.y + viewportOffset.y}px`,
@@ -157,6 +169,13 @@ function moveDrag(event: PointerEvent) {
 }
 function endDrag(event: PointerEvent) {
   if (!drag || event.pointerId !== drag.id) return;
+  if (drag.moved) {
+    manuallyPositioned = true;
+    launcherPosition.value = assistantLauncherPosition(
+      viewport,
+      launcherPosition.value,
+    );
+  }
   suppressLauncherClick =
     !drag.panel && drag.moved && event.type !== 'pointercancel';
   drag = undefined;
@@ -173,17 +192,16 @@ function resizeFloatingAssistant() {
   viewport.height = window.visualViewport?.height ?? window.innerHeight;
   viewportOffset.x = window.visualViewport?.offsetLeft ?? 0;
   viewportOffset.y = window.visualViewport?.offsetTop ?? 0;
-  launcherPosition.value = clampFloatingPosition(
-    launcherPosition.value,
-    { width: 56, height: 56 },
-    viewport,
-  );
+  launcherPosition.value = manuallyPositioned
+    ? assistantLauncherPosition(viewport, launcherPosition.value)
+    : defaultLauncherPosition();
   drag = undefined;
 }
 watch(
   () => route.path,
   () => {
     drag = undefined;
+    if (!manuallyPositioned) launcherPosition.value = defaultLauncherPosition();
     closeAssistant();
   },
 );
