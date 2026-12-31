@@ -655,11 +655,12 @@ async function reloadAssets() {
   ]);
 }
 
-async function selectProject(projectId: string) {
+async function selectProject(projectId: string, keepLinkedDetail = false) {
   if (projectId === projectFilter.value || projectSwitching.value) return;
   projectSwitching.value = true;
   try {
-    await closeAssetDetail();
+    // A direct link opens the target asset while its project loads.
+    if (!keepLinkedDetail) await closeAssetDetail();
     lightboxAsset.value = null;
     uploadOpen.value = false;
     folderModalOpen.value = false;
@@ -855,7 +856,11 @@ watch(
     if (typeof projectId !== 'string') return;
     try {
       await platformStore.initialize();
-      await selectProject(projectId);
+      const assetId = route.query.assetId;
+      await selectProject(
+        projectId,
+        typeof assetId === 'string' && assetId.length > 0,
+      );
       if (route.query.projectId !== projectId) return;
       moduleKey.value = assetGenerationModules.some(
         (entry) => entry.key === module,
